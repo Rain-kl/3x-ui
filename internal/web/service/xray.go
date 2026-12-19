@@ -261,6 +261,12 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 			return nil, listErr
 		}
 
+		// FORK-BEGIN(per-node-client-quota): Rebuilds must retain membership denials without changing the shared client.
+		blocked, err := blockedMemberships(inbound.Settings)
+		if err != nil {
+			return nil, fmt.Errorf("read quota blocks for inbound %d: %w", inbound.Id, err)
+		}
+		// FORK-END(per-node-client-quota)
 		clientStats := inbound.ClientStats
 		enableMap := make(map[string]bool, len(clientStats))
 		for _, clientTraffic := range clientStats {
@@ -277,7 +283,8 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 				logger.Infof("Remove Inbound User %s due to expiration or traffic limit", c.Email)
 				continue
 			}
-			if !c.Enable {
+			// FORK(per-node-client-quota): Apply the same scope as runtime removals.
+			if !c.Enable || blocked[c.Email] {
 				continue
 			}
 			flow := c.Flow
@@ -1621,7 +1628,8 @@ func (s *XrayService) RestartXray(isForce bool) error {
 // restartToDropClients reports whether a diff that strands clients must be
 // applied by restarting instead of through the API.
 func (s *XrayService) restartToDropClients(diff *xray.HotDiff) bool {
-	if diff == nil || !diff.DropsUsers() {
+	// FORK(per-node-client-quota): The managed core already drops sessions for these memberships.
+	if diff == nil || !diff.DropsUsers() || onlyScopedRevocations(diff, s.GetXrayVersion()) {
 		return false
 	}
 	restart, err := s.settingService.GetRestartXrayOnClientDisable()
@@ -1666,6 +1674,16 @@ func (s *XrayService) tryHotApply(process *xray.Process, newCfg *xray.Config) (a
 		return false, nil
 	}
 
+	// FORK-BEGIN(per-node-client-quota): Transient RPC errors must not escalate a scoped drop to a restart.
+	if onlyScopedRevocations(diff, process.GetXrayVersion()) {
+		defer func() {
+			if !applied && applyErr == nil {
+				applyErr = errors.New("scoped removal not applied, retrying Xray reconciliation")
+				s.SetToNeedReconcile()
+			}
+		}()
+	}
+	// FORK-END(per-node-client-quota)
 	if tuicRequiresOrdinaryRemoval(oldCfg, diff.TuicRelayChanges) {
 		return false, nil
 	}

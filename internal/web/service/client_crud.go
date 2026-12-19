@@ -944,13 +944,14 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 			effectiveQuota = ci.TotalGB
 		}
 		if updated.TotalGBByInbound != nil {
-			if override, ok := updated.TotalGBByInbound[ibId]; ok {
-				effectiveQuota = override
-			}
+			// FORK(per-node-client-quota): Removing a cap must restore access during this edit.
+			effectiveQuota = updated.TotalGBByInbound[ibId]
 		}
 		if updated.Enable {
 			if ci, ok := ciMap[ibId]; ok {
 				if effectiveQuota > 0 && (ci.Up+ci.Down) >= effectiveQuota {
+					// FORK(per-node-client-quota): Editing one depleted membership must preserve the shared account.
+					clientForInbound.QuotaBlocked = true
 					clientForInbound.Enable = false
 				}
 			}

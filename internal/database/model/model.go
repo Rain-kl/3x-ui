@@ -960,6 +960,8 @@ type ClientReverse struct {
 
 // Client represents a client configuration for Xray inbounds with traffic limits and settings.
 type Client struct {
+	// FORK(per-node-client-quota): A denied membership must not disable the shared account.
+	QuotaBlocked bool `json:"quotaBlocked,omitempty"`
 	// FORK(mixed-clients): External proxy usernames must not double as scoped billing identities.
 	Username   string         `json:"username,omitempty"`
 	ID         string         `json:"id,omitempty"`       // Unique client identifier
@@ -1361,18 +1363,19 @@ func (c *Client) ToRecord() *ClientRecord {
 		LimitIP:           c.LimitIP,
 		TotalGB:           c.TotalGB,
 		ExpiryTime:        c.ExpiryTime,
-		Enable:            c.Enable,
-		TgID:              c.TgID,
-		Group:             strings.TrimSpace(c.Group),
-		Comment:           c.Comment,
-		Reset:             c.Reset,
-		ResetDay:          c.ResetDay,
-		ResetWeekday:      c.ResetWeekday,
-		ResetMax:          c.ResetMax,
-		TrafficReset:      c.TrafficReset,
-		TrafficResetDay:   c.TrafficResetDay,
-		CreatedAt:         c.CreatedAt,
-		UpdatedAt:         c.UpdatedAt,
+		// FORK(per-node-client-quota): Carry only account state to normalized records.
+		Enable:          c.Enable || c.QuotaBlocked,
+		TgID:            c.TgID,
+		Group:           strings.TrimSpace(c.Group),
+		Comment:         c.Comment,
+		Reset:           c.Reset,
+		ResetDay:        c.ResetDay,
+		ResetWeekday:    c.ResetWeekday,
+		ResetMax:        c.ResetMax,
+		TrafficReset:    c.TrafficReset,
+		TrafficResetDay: c.TrafficResetDay,
+		CreatedAt:       c.CreatedAt,
+		UpdatedAt:       c.UpdatedAt,
 
 		PrivateKey:     c.PrivateKey,
 		PublicKey:      c.PublicKey,

@@ -694,6 +694,7 @@ export const ClientSchema = z.object({
   preSharedKey: z.string().optional(),
   privateKey: z.string().optional(),
   publicKey: z.string().optional(),
+  quotaBlocked: z.boolean().optional(),
   reset: z.number().int(),
   resetDay: z.number().int(),
   resetMax: z.number().int(),

@@ -10,11 +10,11 @@ import (
 )
 
 // Quota plans need the exact changed memberships while sharing upstream enable mutations.
-func (s *InboundService) setQuotaClientsEnabledInSettings(tx *gorm.DB, inboundID int, emails map[string]struct{}, enabled bool) (*model.Inbound, *model.Inbound, []string, error) {
+func (s *InboundService) setQuotaClientsEnabledInSettings(tx *gorm.DB, inboundID int, emails map[string]struct{}, enabled, scoped bool) (*model.Inbound, *model.Inbound, []string, error) {
 	var old, next *model.Inbound
 	if !enabled {
 		var err error
-		old, next, err = s.markClientsDisabledInSettings(tx, inboundID, emails)
+		old, next, err = s.markClientsDisabledInSettings(tx, inboundID, emails, scoped)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -44,13 +44,13 @@ func (s *InboundService) setQuotaClientsEnabledInSettings(tx *gorm.DB, inboundID
 	if err := json.Unmarshal([]byte(next.Settings), &after); err != nil {
 		return nil, nil, nil, fmt.Errorf("read changed quota memberships on inbound %d: %w", inboundID, err)
 	}
-	states := make(map[string]bool, len(before.Clients))
+	states := make(map[string]model.Client, len(before.Clients))
 	for _, client := range before.Clients {
-		states[client.Email] = client.Enable
+		states[client.Email] = client
 	}
 	var changed []string
 	for _, client := range after.Clients {
-		if _, selected := emails[client.Email]; selected && states[client.Email] != client.Enable {
+		if _, selected := emails[client.Email]; selected && (states[client.Email].Enable != client.Enable || states[client.Email].QuotaBlocked != client.QuotaBlocked) {
 			changed = append(changed, client.Email)
 		}
 	}

@@ -40,7 +40,8 @@ func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraff
 	}
 	s.resetMtprotoClientQuotas(renewed)
 	// Off the serial writer: a hanging node must not stall traffic accounting.
-	needRestart = s.applyTrafficRemotePlans(remotePlans) || needRestart
+	// FORK(per-node-client-quota): A dirty remote node retries independently of the local core.
+	s.applyTrafficRemotePlans(remotePlans)
 	if len(disabledNodeIDs) > 0 {
 		s.restartRemoteNodesOnDisable(disabledNodeIDs)
 	}
@@ -101,7 +102,8 @@ func (s *InboundService) addTrafficLocked(inboundTraffics []*xray.Traffic, clien
 			return err
 		}
 		needRestart = needRestart0 || needRestart1 || needRestart2
-		clientsDisabled = disabledClientsCount > 0
+		// FORK(per-node-client-quota): Scoped removals do not request a process restart from the poller.
+		clientsDisabled = disabledClientsCount > batch.scopedDisabled
 		disabledNodeIDs = nodeIDs
 		return nil
 	})
@@ -636,6 +638,8 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB, mutationBatch *trafficMut
 			if restoreLifecycle || (renewals > 0 && wasDepletedOnInbound && !curEnable && traffic.Enable) {
 				traffic.Enable = true
 				c["enable"] = true
+				// FORK(per-node-client-quota): A renewed membership must also survive a config rebuild.
+				delete(c, "quotaBlocked")
 				key := inboundClientKey{inboundID: inbounds[inbound_index].Id, email: email}
 				if _, planned := clientsToAddSet[key]; !planned {
 					clientsToAddSet[key] = struct{}{}
@@ -731,11 +735,12 @@ func (s *InboundService) AddClientStat(tx *gorm.DB, inboundId int, client *model
 		return err
 	}
 	clientTraffic := xray.ClientTraffic{
-		InboundId:    inboundId,
-		Email:        client.Email,
-		Total:        client.TotalGB,
-		ExpiryTime:   client.ExpiryTime,
-		Enable:       client.Enable,
+		InboundId:  inboundId,
+		Email:      client.Email,
+		Total:      client.TotalGB,
+		ExpiryTime: client.ExpiryTime,
+		// FORK(per-node-client-quota): A single inbound cannot disable shared statistics.
+		Enable:       client.Enable || client.QuotaBlocked,
 		Reset:        client.Reset,
 		ResetDay:     client.ResetDay,
 		ResetWeekday: client.ResetWeekday,
@@ -754,7 +759,8 @@ func (s *InboundService) UpdateClientStat(tx *gorm.DB, email string, client *mod
 	result := tx.Model(xray.ClientTraffic{}).
 		Where("email = ?", email).
 		Updates(map[string]any{
-			"enable":        client.Enable,
+			// FORK(per-node-client-quota): Preserve account state when receiving a scoped revocation.
+			"enable":        client.Enable || client.QuotaBlocked,
 			"email":         client.Email,
 			"total":         client.TotalGB,
 			"expiry_time":   client.ExpiryTime,
@@ -837,7 +843,8 @@ func (s *InboundService) ResetClientTrafficByEmail(clientEmail string) error {
 				return err
 			}
 			for _, ibId := range attachedInboundIds {
-				_, newIb, enabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, ibId, map[string]struct{}{clientEmail: {}}, len(keepOff) == 0)
+				// FORK(per-node-client-quota): The manual switch remains authoritative after a reset.
+				_, newIb, enabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, ibId, map[string]struct{}{clientEmail: {}}, len(keepOff) == 0, false)
 				if mErr != nil {
 					if errors.Is(mErr, gorm.ErrRecordNotFound) {
 						continue

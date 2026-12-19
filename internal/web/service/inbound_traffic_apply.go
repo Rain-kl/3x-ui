@@ -28,9 +28,11 @@ type trafficLocalApplyPlan struct {
 }
 
 type trafficMutationBatch struct {
-	localPlans  []trafficLocalApplyPlan
-	remotePlans []trafficInboundUpdatePlan
-	nodeIDs     map[int]struct{}
+	// FORK(per-node-client-quota): Keep membership updates separate from account disables.
+	scopedDisabled int64
+	localPlans     []trafficLocalApplyPlan
+	remotePlans    []trafficInboundUpdatePlan
+	nodeIDs        map[int]struct{}
 	// renewedEmails get their MTProto sidecar quota zeroed once the tick commits.
 	renewedEmails []string
 }
@@ -63,6 +65,8 @@ func (b *trafficMutationBatch) markNodesTx(tx *gorm.DB) error {
 // applyTrafficRemotePlans is bounded like every per-client node push: the nodes are
 // already dirty, so an offline or slow one defers to the reconcile.
 func (s *InboundService) applyTrafficRemotePlans(plans []trafficInboundUpdatePlan) bool {
+	// FORK(per-node-client-quota): The last snapshot contains all committed changes on a shared inbound.
+	plans = coalesceTrafficPlans(plans)
 	byNode := make(map[int][]int)
 	var nodeIDs []int
 	for i := range plans {
@@ -88,7 +92,8 @@ func (s *InboundService) applyTrafficRemotePlans(plans []trafficInboundUpdatePla
 				err = rt.UpdateInbound(ctx, &plan.oldInbound, &plan.newInbound)
 			}
 			if err != nil {
-				logger.Debug("traffic post-commit remote apply failed:", err)
+				// FORK(per-node-client-quota): Preserve the failing target for reconciliation.
+				logger.Warningf("traffic push node %d inbound %d: %v", nodeIDs[n], plan.newInbound.Id, err)
 			}
 			return err != nil
 		})
@@ -138,7 +143,13 @@ func (s *InboundService) applyTrafficMutationBatch(b *trafficMutationBatch) bool
 			}
 		}
 		if err != nil {
-			logger.Debug("traffic post-commit runtime apply failed:", err)
+			// FORK-BEGIN(per-node-client-quota): Retry a scoped removal without requesting a process restart.
+			logger.Warningf("apply traffic action %d on inbound %d for %q: %v", plan.action, plan.inbound.Id, plan.email, err)
+			if plan.action == trafficRemoveUser && b.scopedDisabled > 0 {
+				(&XrayService{}).SetToNeedReconcile()
+				continue
+			}
+			// FORK-END(per-node-client-quota)
 			needRestart = true
 		}
 	}

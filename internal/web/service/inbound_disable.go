@@ -119,13 +119,14 @@ func (s *InboundService) disableInvalidClients(tx *gorm.DB, mutationBatch *traff
 		InboundId int    `gorm:"column:inbound_id"`
 		Email     string `gorm:"column:email"`
 	}
+	// FORK(per-node-client-quota): A manual disable takes priority over membership depletion.
 	var depletedInbounds []depletedInboundTarget
 	if err := tx.Raw(`
 		SELECT ci.client_id, ci.inbound_id, c.email
 		FROM client_inbounds ci
 		JOIN clients c ON c.id = ci.client_id
-		WHERE ci.total_gb > 0 AND (ci.up + ci.down) >= ci.total_gb
-	`).Scan(&depletedInbounds).Error; err != nil {
+		WHERE c.enable = ? AND ci.total_gb > 0 AND (ci.up + ci.down) >= ci.total_gb
+	`, true).Scan(&depletedInbounds).Error; err != nil {
 		return false, 0, nil, err
 	}
 
@@ -177,8 +178,9 @@ func (s *InboundService) disableInvalidClients(tx *gorm.DB, mutationBatch *traff
 	}
 
 	disabledNodeIDs := make(map[int]struct{})
+	// FORK(per-node-client-quota): Account depletion supersedes a previous scoped block.
 	for inboundID, emails := range byInbound {
-		oldInbound, inbound, disabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, inboundID, emails, false)
+		oldInbound, inbound, disabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, inboundID, emails, false, false)
 		if mErr != nil {
 			return false, 0, nil, mErr
 		}
@@ -212,23 +214,27 @@ func (s *InboundService) disableInvalidClients(tx *gorm.DB, mutationBatch *traff
 		singleNodeByInbound[di.InboundId][di.Email] = struct{}{}
 	}
 
+	// FORK(per-node-client-quota): Preserve account state for a membership-only disable.
 	for inboundID, emails := range singleNodeByInbound {
-		oldInbound, inbound, disabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, inboundID, emails, false)
+		oldInbound, inbound, disabledEmails, mErr := s.setQuotaClientsEnabledInSettings(tx, inboundID, emails, false, true)
 		if mErr != nil {
 			return false, 0, nil, mErr
 		}
 		if len(disabledEmails) == 0 {
 			continue
 		}
+		// FORK-BEGIN(per-node-client-quota): Push a membership change without scheduling a node restart.
 		count += int64(len(disabledEmails))
+		mutationBatch.scopedDisabled += int64(len(disabledEmails))
 		if inbound.NodeID != nil {
 			mutationBatch.remotePlans = append(mutationBatch.remotePlans, trafficInboundUpdatePlan{
 				oldInbound: *oldInbound, newInbound: *inbound,
 			})
 			mutationBatch.addNode(*inbound.NodeID)
-			disabledNodeIDs[*inbound.NodeID] = struct{}{}
+
 			continue
 		}
+		// FORK-END(per-node-client-quota)
 		for _, email := range disabledEmails {
 			mutationBatch.localPlans = append(mutationBatch.localPlans, trafficLocalApplyPlan{
 				action: trafficRemoveUser, inbound: *inbound, email: email,
@@ -272,8 +278,8 @@ func (s *InboundService) disableInvalidClients(tx *gorm.DB, mutationBatch *traff
 
 // markClientsDisabledInSettings flips client.enable=false in the inbound's
 // stored settings JSON for the given emails and returns both the pre and
-// post snapshots so a caller pushing to a remote node has the diff to hand.
-func (s *InboundService) markClientsDisabledInSettings(tx *gorm.DB, inboundID int, emails map[string]struct{}) (oldIb, newIb *model.Inbound, err error) {
+// FORK(per-node-client-quota): Distinguish an account disable from an individual membership.
+func (s *InboundService) markClientsDisabledInSettings(tx *gorm.DB, inboundID int, emails map[string]struct{}, scoped bool) (oldIb, newIb *model.Inbound, err error) {
 	var ib model.Inbound
 	if err := tx.Model(&model.Inbound{}).Where("id = ?", inboundID).First(&ib).Error; err != nil {
 		return nil, nil, err
@@ -298,13 +304,23 @@ func (s *InboundService) markClientsDisabledInSettings(tx *gorm.DB, inboundID in
 			continue
 		}
 		var enabled bool
-		if json.Unmarshal(c.Enable, &enabled) != nil || !enabled {
+		// FORK-BEGIN(per-node-client-quota): Distinguish membership denial from account denial on the wire.
+		if json.Unmarshal(c.Enable, &enabled) != nil {
 			continue
 		}
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(entry, &fields) != nil {
 			continue
 		}
+		if !enabled && (string(fields["quotaBlocked"]) == "true") == scoped {
+			continue
+		}
+		if scoped {
+			fields["quotaBlocked"] = json.RawMessage("true")
+		} else {
+			delete(fields, "quotaBlocked")
+		}
+		// FORK-END(per-node-client-quota)
 		fields["enable"] = json.RawMessage("false")
 		fields["updated_at"] = json.RawMessage(strconv.FormatInt(now, 10))
 		rewritten, err := json.Marshal(fields)
@@ -356,6 +372,8 @@ func (s *InboundService) markClientEnabledInSettings(tx *gorm.DB, inboundID int,
 		if cur, _ := entry["enable"].(bool); cur {
 			continue
 		}
+		// FORK(per-node-client-quota): Clear the wire denial on restoration.
+		delete(entry, "quotaBlocked")
 		entry["enable"] = true
 		entry["updated_at"] = now
 		clients[i] = entry

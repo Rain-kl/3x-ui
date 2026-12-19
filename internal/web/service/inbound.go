@@ -2379,6 +2379,15 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 						logger.Debug("Inbound clients updated in place on", rt.Name(), ":", oldInbound.Tag)
 						return
 					}
+					// FORK-BEGIN(per-node-client-quota): A failed membership RPC must not remove the shared listener.
+					if s.FromNodeSync && runningInbound != nil && runtimeInbound != nil && strings.Contains(oldInbound.Settings, `"quotaBlocked":`) {
+						if _, ok := xray.InboundUserOps(runningInbound.GenXrayInboundConfig(), runtimeInbound.GenXrayInboundConfig()); ok {
+							logger.Warningf("inbound %d scoped update deferred to reconciliation", oldInbound.Id)
+							(&XrayService{}).SetToNeedReconcile()
+							return
+						}
+					}
+					// FORK-END(per-node-client-quota)
 					if err2 := rt.DelInbound(context.Background(), &oldSnapshot); err2 == nil {
 						logger.Debug("Old inbound deleted on", rt.Name(), ":", tag)
 					}

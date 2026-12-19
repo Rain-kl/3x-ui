@@ -1155,7 +1155,8 @@ func (s *ClientService) UpdateInboundClient(inboundSvc *InboundService, data *mo
 						logger.Debug("Old client deleted on", rt.Name(), ":", oldEmail)
 						// The API removal is enough only while the client is re-added; a
 						// dropped one ends its session only through a restart.
-						if !clients[0].Enable && droppedClientNeedsRestart() {
+						// FORK(per-node-client-quota): Removing one membership must never restart sibling connections.
+						if !clients[0].Enable && !clients[0].QuotaBlocked && droppedClientNeedsRestart() {
 							needRestart = true
 						}
 					} else if strings.Contains(err1.Error(), fmt.Sprintf("User %s not found.", oldEmail)) {

@@ -2572,6 +2572,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "publicKey": {
         "type": "string"
       },
+      "quotaBlocked": {
+        "description": "FORK(per-node-client-quota): A denied membership must not disable the shared account.",
+        "type": "boolean"
+      },
       "reset": {
         "description": "Reset period in days",
         "type": "integer"

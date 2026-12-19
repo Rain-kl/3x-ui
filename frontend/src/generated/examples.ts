@@ -718,6 +718,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "preSharedKey": "",
     "privateKey": "",
     "publicKey": "",
+    "quotaBlocked": false,
     "reset": 0,
     "resetDay": 0,
     "resetMax": 0,

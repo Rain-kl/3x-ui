@@ -641,6 +641,7 @@ export interface Client {
   preSharedKey?: string;
   privateKey?: string;
   publicKey?: string;
+  quotaBlocked?: boolean;
   reset: number;
   resetDay: number;
   resetMax: number;

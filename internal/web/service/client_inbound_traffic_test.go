@@ -14,6 +14,10 @@ func TestClientInboundTraffic_AccountingAndDepletion(t *testing.T) {
 	db := initTrafficTestDB(t)
 	svc := &InboundService{}
 
+	mustSetTemplate := (&SettingService{}).setString("xrayTemplateConfig", "{}")
+	if mustSetTemplate != nil {
+		t.Fatal(mustSetTemplate)
+	}
 	settingsA, _ := json.Marshal(map[string]any{
 		"clients": []map[string]any{
 			{"email": "user@test.com", "enable": true},
@@ -93,6 +97,10 @@ func TestClientInboundTraffic_AccountingAndDepletion(t *testing.T) {
 	}
 	if err := db.First(&freshB, ibB.Id).Error; err != nil {
 		t.Fatalf("query ibB: %v", err)
+	}
+	entries, _ := emittedClients(t, ibB.Tag)
+	if len(entries.([]any)) != 0 {
+		t.Fatalf("rebuilt inbound reauthorized depleted user: %v", entries)
 	}
 	clientsA, err := svc.GetClients(&freshA)
 	if err != nil || len(clientsA) == 0 || !clientsA[0].Enable {
@@ -517,8 +525,8 @@ func TestClientInboundTraffic_MasterSubNodeSyncAndModify(t *testing.T) {
 	batch := newTrafficMutationBatch()
 	if _, count, nodeIDs, err := svc.disableInvalidClients(db, batch); err != nil || count == 0 {
 		t.Fatalf("disableInvalidClients expected count > 0, got %d, err %v", count, err)
-	} else if len(nodeIDs) == 0 || nodeIDs[0] != 1 {
-		t.Fatalf("expected nodeID 1 disabled, got %v", nodeIDs)
+	} else if len(nodeIDs) != 0 || len(batch.remotePlans) != 1 {
+		t.Fatalf("expected a scoped update without restarting node 1, got %v", nodeIDs)
 	}
 
 	// Verify client is disabled in inbound settings on master DB.
@@ -780,6 +788,55 @@ func TestClientInboundTraffic_EnrichClientStatsFromClientInbounds(t *testing.T) 
 			if len(ib.ClientStats) == 0 || ib.ClientStats[0].Up != 3000 || ib.ClientStats[0].Down != 4000 {
 				t.Fatalf("ib2 ClientStats mismatch: %+v", ib.ClientStats)
 			}
+		}
+	}
+}
+
+func TestQuotaIsolationAcrossNodePushAndRebuild(t *testing.T) {
+	db := initTrafficTestDB(t)
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must((&SettingService{}).setString("xrayTemplateConfig", "{}"))
+	nodeID, _ := setupNodeRuntime(t)
+	runtime.GetManager().SetLocalRuntimeOverride(&fakeNodeRuntime{})
+	clients := []model.Client{
+		{Email: "alice", ID: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", Enable: true, TotalGB: 1000},
+		{Email: "bob", ID: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", Enable: true, TotalGB: 1000},
+	}
+	remote := nodeInbound(t, nodeID, 41001, clients)
+	svc := &InboundService{}
+	for i := range clients {
+		must(svc.AddClientStat(db, remote.Id, &clients[i]))
+	}
+	a := readClientRecord(t, db, "alice")
+	must(db.Model(&model.ClientInbound{}).Where("client_id=? AND inbound_id=?", a.Id, remote.Id).Updates(map[string]any{"up": 100, "total_gb": 100}).Error)
+	_, disabled, nodes, plans, _, err := svc.addTrafficLocked(nil, nil)
+	must(err)
+	if disabled || len(nodes) > 0 || len(plans) != 1 {
+		t.Fatalf("single quota scheduled global disable=%v restart=%v plans=%d", disabled, nodes, len(plans))
+	}
+	for i, tag := range []string{"child-first", "child-second"} {
+		ib := &model.Inbound{UserId: 1, Enable: true, Port: 42100 + i, Tag: tag, Protocol: model.VLESS, Settings: remote.Settings, StreamSettings: "{}", Sniffing: "{}"}
+		must(db.Create(ib).Error)
+		must((&ClientService{}).SyncInbound(db, ib.Id, clients))
+	}
+	var ib model.Inbound
+	must(db.Where("tag=?", "child-first").First(&ib).Error)
+	ib.Settings = plans[0].newInbound.Settings
+	_, _, err = (&InboundService{FromNodeSync: true}).UpdateInbound(&ib)
+	must(err)
+	if !readClientRecord(t, db, "alice").Enable || !readTraffic(t, db, "alice").Enable {
+		t.Fatal("child disabled Alice globally")
+	}
+	for tag, want := range map[string]int{"child-first": 1, "child-second": 2} {
+		entries, _ := emittedClients(t, tag)
+		users := entries.([]any)
+		if len(users) != want || users[want-1].(map[string]any)["email"] != xray.ScopedEmail(tag, "bob") {
+			t.Fatalf("rebuilt %s: %v", tag, users)
 		}
 	}
 }
