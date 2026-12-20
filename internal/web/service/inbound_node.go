@@ -321,7 +321,8 @@ func applyMasterClientLifecycle(c *model.Client, master *xray.ClientTraffic, cs 
 		return
 	}
 	c.ExpiryTime = mergeActivationExpiry(master.ExpiryTime, c.ExpiryTime)
-	c.Enable = master.Enable
+	// FORK(traffic-plans): A node echo cannot undo a scoped denial.
+	c.Enable = master.Enable && !c.QuotaBlocked
 }
 
 // nodeClientRenewed reports a node-side auto-renew: an absolute deadline moved
@@ -1542,6 +1543,17 @@ func (s *InboundService) setRemoteTrafficLocked(nodeID int, snap *runtime.Traffi
 		logger.Warning("setRemoteTraffic: lift activated expiries failed:", err)
 	}
 
+	// FORK-BEGIN(traffic-plans): Commit raw per-line usage with its replay baseline.
+	samples := planSamples{}
+	for email, byTag := range perInboundDeltas {
+		for tag, delta := range byTag {
+			samples.add(email, tagToCentral[tag].Id, delta.Up, delta.Down)
+		}
+	}
+	if err := samples.settle(tx); err != nil {
+		return false, fmt.Errorf("node %d plan billing: %w", nodeID, err)
+	}
+	// FORK-END(traffic-plans)
 	for email, totals := range currentInboundTotals {
 		if maps.Equal(totals, inboundBaselines[email]) {
 			continue

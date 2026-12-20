@@ -35,6 +35,10 @@ export type ClientInboundTraffic = z.infer<typeof ClientInboundTrafficSchema>;
 
 export const ClientRecordSchema = z
   .object({
+    // FORK-BEGIN(traffic-plans): Retain plan data through the paginated response parser.
+    planName: z.string().optional(),
+    planStatus: z.string().optional(),
+    // FORK-END(traffic-plans)
     id: z.number().optional(),
     email: z.string(),
     subId: z.string().optional(),

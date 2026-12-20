@@ -728,6 +728,19 @@ func (s *ClientService) Update(inboundSvc *InboundService, id int, updated model
 // keepInboundFlows: the caller sent no flow, so every inbound keeps its own and an
 // unlinked record keeps its stored one.
 func (s *ClientService) update(inboundSvc *InboundService, id int, updated model.Client, limitHwid int, keepInboundFlows bool, inboundFilter []int) (bool, error) {
+	// FORK-BEGIN(traffic-plans): Ordinary identity edits cannot alter sold limits or reactivate a depleted line.
+	managed, err := protectPlanEdit(id, &updated, inboundFilter)
+	if err != nil {
+		return false, err
+	}
+	var denied map[int]bool
+	if len(managed) > 0 {
+		denied, err = managedDenials(id)
+		if err != nil {
+			return false, err
+		}
+	}
+	// FORK-END(traffic-plans)
 	existing, err := s.GetByID(id)
 	if err != nil {
 		return false, err
@@ -939,6 +952,13 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 			effectiveDownLimit = inbound.ClientDownLimit
 		}
 		clientForInbound.DownLimit = effectiveDownLimit
+		// FORK-BEGIN(traffic-plans): Carry the authoritative denial across toggles and credential changes.
+		if link, ok := managed[ibId]; ok {
+			clientForInbound.PlanUntil, clientForInbound.DownLimit = link.PlanUntil, link.DownLimit
+			clientForInbound.QuotaBlocked = updated.Enable && denied[ibId]
+			clientForInbound.Enable = updated.Enable && !clientForInbound.QuotaBlocked
+		}
+		// FORK-END(traffic-plans)
 		effectiveQuota := int64(0)
 		if ci, ok := ciMap[ibId]; ok {
 			effectiveQuota = ci.TotalGB
@@ -1328,6 +1348,11 @@ func (s *ClientService) Attach(inboundSvc *InboundService, id int, inboundIds []
 	if err != nil {
 		return false, err
 	}
+	// FORK-BEGIN(traffic-plans): Require a quoted order to change paid membership.
+	if err := rejectPlanMutation(existing.Email); err != nil {
+		return false, err
+	}
+	// FORK-END(traffic-plans)
 	currentIds, err := s.GetInboundIdsForRecord(id)
 	if err != nil {
 		return false, err
@@ -1492,6 +1517,11 @@ func (s *ClientService) Detach(inboundSvc *InboundService, id int, inboundIds []
 	if err != nil {
 		return false, err
 	}
+	// FORK-BEGIN(traffic-plans): Require a quoted order to change paid membership.
+	if err := rejectPlanMutation(existing.Email); err != nil {
+		return false, err
+	}
+	// FORK-END(traffic-plans)
 	currentIds, err := s.GetInboundIdsForRecord(id)
 	if err != nil {
 		return false, err

@@ -82,6 +82,8 @@ import {
   SPEED_TAG_CLASS_NAME,
   SPEED_TAG_STYLE,
 } from '@/components/utility/speedTagStyle';
+// FORK(traffic-plans): Load the billing editor only when requested.
+const TrafficPlans = lazy(() => import('./plans/TrafficPlans'));
 const ClientFormModal = lazy(() => import('./ClientFormModal'));
 const ClientInfoModal = lazy(() => import('./ClientInfoModal'));
 const ClientQrModal = lazy(() => import('./ClientQrModal'));
@@ -399,6 +401,8 @@ export default function ClientsPage() {
   const [togglingEmail, setTogglingEmail] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
+  // FORK(traffic-plans): A blank selection opens the product catalog.
+  const [planEmail, setPlanEmail] = useState<string | null>(null);
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [editingAttachedIds, setEditingAttachedIds] = useState<number[]>([]);
   const [editingExternalLinks, setEditingExternalLinks] = useState<ExternalLink[]>([]);
@@ -530,6 +534,8 @@ export default function ClientsPage() {
       pageSize: tablePageSize,
       search: debouncedSearch,
       filter: filters.buckets.join(','),
+      // FORK(traffic-plans): Use the same plan filter for every page.
+      plan: filters.plan,
       protocol: filters.protocols.join(','),
       inbound: effectiveInboundCsv,
       expiryFrom: filters.expiryFrom,
@@ -605,6 +611,11 @@ export default function ClientsPage() {
       const now = Date.now();
       const expired = (row.expiryTime ?? 0) > 0 && (row.expiryTime ?? 0) <= now;
       const exhausted = total > 0 && used >= total;
+      // FORK-BEGIN(traffic-plans): Independent lines may remain usable after pool exhaustion.
+      if (row.planStatus === 'exhausted' || row.planStatus === 'expired') return 'depleted';
+      if (row.planStatus === 'partial' && row.enable) return 'active';
+      if (row.planStatus === 'scheduled') return 'deactive';
+      // FORK-END(traffic-plans)
       if (expired || exhausted) return 'depleted';
       if (!row.enable) return 'deactive';
       const nearExpiry =
@@ -1172,6 +1183,19 @@ export default function ClientsPage() {
           return (
             <div className="email-cell">
               <span className="email">{record.email}</span>
+              {/* FORK-BEGIN(traffic-plans): Show the plan beside the identity that owns the pool. */}
+              <Button
+                size="small"
+                type="link"
+                style={{ padding: 0, height: 'auto', maxWidth: '100%' }}
+                onClick={() => setPlanEmail(record.email)}
+              >
+                {record.planName || t('plans.open')}
+                {record.planStatus && record.planStatus !== 'active'
+                  ? ' · ' + t(`plans.${record.planStatus}`)
+                  : ''}
+              </Button>
+              {/* FORK-END(traffic-plans) */}
               {record.subId && (
                 <span className="sub" title={record.subId}>
                   {record.subId}
@@ -1479,6 +1503,9 @@ export default function ClientsPage() {
                       hoverable
                       title={
                         <div className="card-toolbar">
+                          {/* FORK-BEGIN(traffic-plans): Templates are shared across user orders. */}
+                          <Button onClick={() => setPlanEmail('')}>{t('plans.catalog')}</Button>
+                          {/* FORK-END(traffic-plans) */}
                           {selectedRowKeys.length === 0 ? (
                             <Button
                               type="primary"
@@ -1674,6 +1701,16 @@ export default function ClientsPage() {
 
                       {activeCount > 0 && (
                         <div className="filter-chips">
+                          {/* FORK-BEGIN(traffic-plans): Keep persisted plan filters visible and removable. */}
+                          {filters.plan && (
+                            <Tag closable color="blue" onClose={() => clearOneFilter('plan')}>
+                              {t('plans.manage')} ·{' '}
+                              {Number(filters.plan)
+                                ? '#' + filters.plan
+                                : t(`plans.${filters.plan}`)}
+                            </Tag>
+                          )}
+                          {/* FORK-END(traffic-plans) */}
                           {filters.buckets.map((b) => (
                             <Tag
                               key={`b-${b}`}
@@ -2003,6 +2040,16 @@ export default function ClientsPage() {
                                     </div>
                                   </div>
                                   <ClientCardComment comment={row.comment} />
+                                  {/* FORK-BEGIN(traffic-plans): Mobile cards need the same direct entry. */}
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    onClick={() => setPlanEmail(row.email)}
+                                  >
+                                    {row.planName || t('plans.open')}
+                                    {row.planStatus ? ' · ' + t(`plans.${row.planStatus}`) : ''}
+                                  </Button>
+                                  {/* FORK-END(traffic-plans) */}
                                   <ClientTrafficCell
                                     compact
                                     up={row.traffic?.up}
@@ -2034,6 +2081,15 @@ export default function ClientsPage() {
           </Layout.Content>
         </Layout>
 
+        {/* FORK-BEGIN(traffic-plans): Unmount after each order so form values cannot leak between clients. */}
+        <LazyMount when={planEmail !== null}>
+          <TrafficPlans
+            email={planEmail ?? ''}
+            close={() => setPlanEmail(null)}
+            refresh={refresh}
+          />
+        </LazyMount>
+        {/* FORK-END(traffic-plans) */}
         <LazyMount when={formOpen}>
           <ClientFormModal
             open={formOpen}

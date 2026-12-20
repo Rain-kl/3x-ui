@@ -1,0 +1,29 @@
+.plan-form .ant-form-item {
+  margin-bottom: 6px;
+}
+.plan-form .ant-form-item-label {
+  padding-bottom: 3px;
+}
+.plan-rule {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.28));
+  border-radius: 10px;
+  background: var(--ant-color-fill-quaternary);
+}
+.plan-line {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.22));
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.plan-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--ant-color-bg-elevated);
+  padding: 12px 0;
+}

@@ -32,6 +32,11 @@ type BulkAttachResult struct {
 func (s *ClientService) BulkAttach(inboundSvc *InboundService, emails []string, inboundIds []int) (*BulkAttachResult, bool, error) {
 	inboundIds = uniqueInts(inboundIds)
 	result := &BulkAttachResult{}
+	// FORK-BEGIN(traffic-plans): Reject mixed batches before changing any paid entitlements.
+	if err := rejectPlanMutation(emails...); err != nil {
+		return result, false, err
+	}
+	// FORK-END(traffic-plans)
 	if len(emails) == 0 || len(inboundIds) == 0 {
 		return result, false, nil
 	}
@@ -180,6 +185,11 @@ type BulkDetachResult struct {
 // (matches single-client detach semantics); callers should use bulkDelete for full removal.
 func (s *ClientService) BulkDetach(inboundSvc *InboundService, emails []string, inboundIds []int) (*BulkDetachResult, bool, error) {
 	result := &BulkDetachResult{}
+	// FORK-BEGIN(traffic-plans): Reject mixed batches before changing any paid entitlements.
+	if err := rejectPlanMutation(emails...); err != nil {
+		return result, false, err
+	}
+	// FORK-END(traffic-plans)
 	if len(emails) == 0 || len(inboundIds) == 0 {
 		return result, false, nil
 	}
@@ -341,6 +351,11 @@ var bulkFlowAllowed = map[string]struct{}{
 // FORK(client-rate-and-traffic-ratio): Carry a global client cap through the existing inbound-grouped batch update.
 func (s *ClientService) BulkAdjust(inboundSvc *InboundService, emails []string, addDays int, addBytes int64, flow string, limitHwid *int, adTag string, downLimit *int) (BulkAdjustResult, bool, error) {
 	result := BulkAdjustResult{}
+	// FORK-BEGIN(traffic-plans): Reject mixed batches before changing any paid entitlements.
+	if err := rejectPlanMutation(emails...); err != nil {
+		return result, false, err
+	}
+	// FORK-END(traffic-plans)
 	if len(emails) == 0 {
 		return result, false, nil
 	}
@@ -1657,6 +1672,13 @@ type BulkSetEnableReport struct {
 
 func (s *ClientService) BulkSetEnable(inboundSvc *InboundService, emails []string, enable bool) (BulkSetEnableResult, bool, error) {
 	result := BulkSetEnableResult{}
+	// FORK-BEGIN(traffic-plans): Re-enabling an account must still check each paid line.
+	emails, planCount, err := applyPlanSwitches(trimmedUniqueEmails(emails), enable)
+	if err != nil {
+		return result, false, err
+	}
+	result.Changed = planCount
+	// FORK-END(traffic-plans)
 
 	cleanEmails := trimmedUniqueEmails(emails)
 	if len(cleanEmails) == 0 {
@@ -1754,7 +1776,8 @@ func (s *ClientService) BulkSetEnable(inboundSvc *InboundService, emails []strin
 		}
 	}
 
-	result.Changed = len(successEmails)
+	// FORK(traffic-plans): Include plan switches committed before the legacy batch.
+	result.Changed += len(successEmails)
 	for email, reason := range skippedReasons {
 		result.Skipped = append(result.Skipped, BulkSetEnableReport{Email: email, Reason: reason})
 	}

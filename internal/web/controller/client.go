@@ -51,6 +51,8 @@ func NewClientController(g *gin.RouterGroup) *ClientController {
 }
 
 func (a *ClientController) initRouter(g *gin.RouterGroup) {
+	// FORK(traffic-plans): Use the authenticated client management group for billing operations.
+	registerTrafficPlans(g)
 	g.GET("/list", a.list)
 	g.GET("/list/paged", a.listPaged)
 	g.GET("/get", a.get)

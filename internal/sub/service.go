@@ -779,6 +779,11 @@ func (s *SubService) AggregateTrafficByEmails(emails []string) (xray.ClientTraff
 		return agg, 0
 	}
 
+	// FORK-BEGIN(traffic-plans): A single-value subscription header may advertise only the shared pool.
+	if err := service.OverlayPlanTraffic(db, emails, rows); err != nil {
+		logger.Warning("read subscription plan usage:", err)
+	}
+	// FORK-END(traffic-plans)
 	// total/expiry are configured limits owned by the clients table, not the
 	// runtime traffic rows. In a multi-node setup the node snapshot can reset
 	// client_traffics.total/expiry_time to 0, so fall back to the clients
@@ -3380,6 +3385,12 @@ func searchHost(headers any) string {
 
 // SubNodeLimit holds quota and usage stats for a single limited inbound node.
 type SubNodeLimit struct {
+	// FORK-BEGIN(traffic-plans): Distinguish true independent usage from a cap inside the shared pool.
+	Mode    string  `json:"mode,omitempty"`
+	Ratio   float64 `json:"ratio,omitempty"`
+	Speed   int     `json:"speed,omitempty"`
+	Blocked string  `json:"blocked,omitempty"`
+	// FORK-END(traffic-plans)
 	Name     string  `json:"name"`
 	Used     string  `json:"used"`
 	Total    string  `json:"total"`
@@ -3602,6 +3613,12 @@ func (s *SubService) getLimitedNodes(subId string) []SubNodeLimit {
 	if db == nil {
 		return nil
 	}
+	// FORK-BEGIN(traffic-plans): Only publish subscriber-safe line data, never internal order prices.
+	paid, err := publicPlanLines(db, subId)
+	if err != nil {
+		logger.Warning("load subscription limits:", err)
+	}
+	// FORK-END(traffic-plans)
 	type nodeLimitRow struct {
 		InboundId int    `gorm:"column:inbound_id"`
 		Remark    string `gorm:"column:remark"`
@@ -3611,17 +3628,21 @@ func (s *SubService) getLimitedNodes(subId string) []SubNodeLimit {
 		Down      int64  `gorm:"column:down"`
 	}
 	var rows []nodeLimitRow
-	err := db.Table("client_inbounds").
+	// FORK(traffic-plans): Legacy caps can coexist with paid subscriptions.
+	err = db.Table("client_inbounds").
 		Select("client_inbounds.inbound_id, inbounds.remark, inbounds.tag, client_inbounds.total_gb, client_inbounds.up, client_inbounds.down").
 		Joins("JOIN clients ON clients.id = client_inbounds.client_id").
 		Joins("JOIN inbounds ON inbounds.id = client_inbounds.inbound_id").
 		Where("clients.sub_id = ? AND client_inbounds.total_gb > 0 AND inbounds.enable = ?", subId, true).
 		Order("inbounds.sub_sort_index ASC, inbounds.id ASC").
 		Scan(&rows).Error
-	if err != nil || len(rows) == 0 {
-		return nil
+	// FORK-BEGIN(traffic-plans): Absence of legacy caps must not hide plan lines.
+	if err != nil {
+		logger.Warning("load legacy subscription limits:", err)
+		return paid
 	}
-	result := make([]SubNodeLimit, 0, len(rows))
+	result := paid
+	// FORK-END(traffic-plans)
 	for _, r := range rows {
 		name := r.Remark
 		if name == "" {

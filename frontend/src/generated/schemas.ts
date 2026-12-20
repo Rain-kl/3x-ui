@@ -2563,6 +2563,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "description": "Client password",
         "type": "string"
       },
+      "planUntil": {
+        "description": "FORK(traffic-plans): Disconnected child nodes must still expire a paid membership.",
+        "format": "int64",
+        "type": "integer"
+      },
       "preSharedKey": {
         "type": "string"
       },
@@ -2695,6 +2700,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "inboundId": {
+        "type": "integer"
+      },
+      "planUntil": {
+        "description": "FORK(traffic-plans): Keep remote expiry separate from global client lifecycle.",
+        "format": "int64",
         "type": "integer"
       },
       "totalGB": {
@@ -3106,6 +3116,7 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "object"
       },
       "email": {
+        "description": "FORK-END(traffic-plans)",
         "example": "alice@example.com",
         "type": "string"
       },
@@ -3139,6 +3150,13 @@ export const SCHEMAS: Record<string, unknown> = {
       "limitIp": {
         "example": 0,
         "type": "integer"
+      },
+      "planName": {
+        "description": "FORK-BEGIN(traffic-plans): Expose pool status independently of legacy lifetime counters.",
+        "type": "string"
+      },
+      "planStatus": {
+        "type": "string"
       },
       "reset": {
         "example": 0,
@@ -5421,6 +5439,484 @@ export const SCHEMAS: Record<string, unknown> = {
       "online",
       "tag",
       "up"
+    ],
+    "type": "object"
+  },
+  "PlanAccount": {
+    "properties": {
+      "email": {
+        "type": "string"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "history": {
+        "items": {
+          "$ref": "#/components/schemas/PlanReceipt"
+        },
+        "type": "array"
+      },
+      "pending": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "quote": {
+        "$ref": "#/components/schemas/PlanReceipt"
+      },
+      "removed": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "state": {
+        "$ref": "#/components/schemas/PlanState"
+      }
+    },
+    "required": [
+      "email",
+      "enabled",
+      "history",
+      "pending",
+      "quote",
+      "removed",
+      "state"
+    ],
+    "type": "object"
+  },
+  "PlanCatalog": {
+    "properties": {
+      "inbounds": {
+        "items": {
+          "$ref": "#/components/schemas/PlanInbound"
+        },
+        "type": "array"
+      },
+      "products": {
+        "items": {
+          "$ref": "#/components/schemas/PlanProduct"
+        },
+        "type": "array"
+      },
+      "today": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "inbounds",
+      "products",
+      "today"
+    ],
+    "type": "object"
+  },
+  "PlanChange": {
+    "properties": {
+      "action": {
+        "example": "open",
+        "type": "string"
+      },
+      "email": {
+        "example": "alice",
+        "type": "string"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/components/schemas/PlanRule"
+        },
+        "type": "array"
+      },
+      "price": {
+        "format": "int64",
+        "nullable": true,
+        "type": "integer"
+      },
+      "productId": {
+        "example": 1,
+        "type": "integer"
+      },
+      "productVersion": {
+        "example": 1,
+        "type": "integer"
+      },
+      "quantity": {
+        "example": 1,
+        "type": "integer"
+      },
+      "remove": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "replace": {
+        "type": "boolean"
+      },
+      "requestId": {
+        "example": "invoice-20270101-01",
+        "type": "string"
+      },
+      "skip": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "speed": {
+        "nullable": true,
+        "type": "integer"
+      },
+      "start": {
+        "example": "2027-01-01",
+        "type": "string"
+      },
+      "step": {
+        "type": "integer"
+      },
+      "unit": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action",
+      "email",
+      "productId",
+      "productVersion",
+      "quantity",
+      "requestId",
+      "version"
+    ],
+    "type": "object"
+  },
+  "PlanInbound": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "ratio": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "speed": {
+        "type": "integer"
+      },
+      "unavailable": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "ratio",
+      "speed",
+      "unavailable"
+    ],
+    "type": "object"
+  },
+  "PlanItem": {
+    "properties": {
+      "price": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "product": {
+        "$ref": "#/components/schemas/PlanProduct"
+      },
+      "quantity": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "price",
+      "product",
+      "quantity"
+    ],
+    "type": "object"
+  },
+  "PlanLine": {
+    "properties": {
+      "blocked": {
+        "type": "string"
+      },
+      "charged": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "remainder": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "rule": {
+        "$ref": "#/components/schemas/PlanRule"
+      },
+      "source": {
+        "type": "string"
+      },
+      "speedSource": {
+        "type": "string"
+      },
+      "used": {
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "blocked",
+      "charged",
+      "name",
+      "remainder",
+      "rule",
+      "source",
+      "speedSource",
+      "used"
+    ],
+    "type": "object"
+  },
+  "PlanPeriod": {
+    "properties": {
+      "cost": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "end": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/PlanItem"
+        },
+        "type": "array"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/components/schemas/PlanLine"
+        },
+        "type": "array"
+      },
+      "start": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "total": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "used": {
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "cost",
+      "end",
+      "items",
+      "lines",
+      "start",
+      "total",
+      "used"
+    ],
+    "type": "object"
+  },
+  "PlanProduct": {
+    "properties": {
+      "bytes": {
+        "example": 214748364800,
+        "format": "int64",
+        "type": "integer"
+      },
+      "id": {
+        "example": 1,
+        "type": "integer"
+      },
+      "kind": {
+        "example": "main",
+        "type": "string"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/components/schemas/PlanRule"
+        },
+        "type": "array"
+      },
+      "name": {
+        "example": "Standard",
+        "type": "string"
+      },
+      "price": {
+        "example": 3000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "speed": {
+        "example": 100,
+        "type": "integer"
+      },
+      "step": {
+        "example": 1,
+        "type": "integer"
+      },
+      "stopped": {
+        "type": "boolean"
+      },
+      "unit": {
+        "example": "month",
+        "type": "string"
+      },
+      "version": {
+        "example": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "bytes",
+      "id",
+      "kind",
+      "lines",
+      "name",
+      "price",
+      "speed",
+      "step",
+      "stopped",
+      "unit",
+      "version"
+    ],
+    "type": "object"
+  },
+  "PlanReceipt": {
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "string"
+      },
+      "amount": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "created": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "end": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/PlanItem"
+        },
+        "type": "array"
+      },
+      "requestId": {
+        "type": "string"
+      },
+      "start": {
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action",
+      "actor",
+      "amount",
+      "created",
+      "end",
+      "items",
+      "requestId",
+      "start"
+    ],
+    "type": "object"
+  },
+  "PlanRule": {
+    "properties": {
+      "inboundId": {
+        "example": 1,
+        "type": "integer"
+      },
+      "limit": {
+        "example": 0,
+        "format": "int64",
+        "type": "integer"
+      },
+      "mode": {
+        "example": "pool",
+        "type": "string"
+      },
+      "ratio": {
+        "example": 1000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "speed": {
+        "example": 30,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "inboundId",
+      "limit",
+      "mode",
+      "ratio",
+      "speed"
+    ],
+    "type": "object"
+  },
+  "PlanState": {
+    "properties": {
+      "anchor": {
+        "type": "string"
+      },
+      "current": {
+        "$ref": "#/components/schemas/PlanPeriod"
+      },
+      "future": {
+        "items": {
+          "$ref": "#/components/schemas/PlanPeriod"
+        },
+        "type": "array"
+      },
+      "paid": {
+        "type": "integer"
+      },
+      "step": {
+        "type": "integer"
+      },
+      "unit": {
+        "type": "string"
+      },
+      "until": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "zone": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "anchor",
+      "current",
+      "future",
+      "paid",
+      "step",
+      "unit",
+      "until",
+      "version",
+      "zone"
     ],
     "type": "object"
   },

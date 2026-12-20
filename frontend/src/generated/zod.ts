@@ -18,6 +18,9 @@ export type Protocol = z.infer<typeof ProtocolSchema>;
 export const addrFamilySchema = z.number().int();
 export type addrFamily = z.infer<typeof addrFamilySchema>;
 
+export const planSamplesSchema = z.record(z.string(), z.record(z.number().int(), z.number().int()));
+export type planSamples = z.infer<typeof planSamplesSchema>;
+
 export const staticEgressResolverSchema = z.string();
 export type staticEgressResolver = z.infer<typeof staticEgressResolverSchema>;
 
@@ -691,6 +694,7 @@ export const ClientSchema = z.object({
   keepAlive: z.union([z.number().int(), z.string()]).optional(),
   limitIp: z.number().int(),
   password: z.string().optional(),
+  planUntil: z.number().int().optional(),
   preSharedKey: z.string().optional(),
   privateKey: z.string().optional(),
   publicKey: z.string().optional(),
@@ -720,6 +724,7 @@ export const ClientInboundSchema = z.object({
   downLimit: z.number().int().min(0),
   flowOverride: z.string(),
   inboundId: z.number().int(),
+  planUntil: z.number().int().optional(),
   totalGB: z.number().int().min(0),
   up: z.number().int(),
 });
@@ -827,6 +832,8 @@ export const ClientSlimSchema = z.object({
   inboundIds: z.array(z.number().int()),
   limitHwid: z.number().int(),
   limitIp: z.number().int(),
+  planName: z.string().optional(),
+  planStatus: z.string().optional(),
   reset: z.number().int(),
   resetDay: z.number().int(),
   resetMax: z.number().int(),
@@ -1363,6 +1370,132 @@ export const PeerActivitySchema = z.object({
   up: z.number().int(),
 });
 export type PeerActivity = z.infer<typeof PeerActivitySchema>;
+
+export const PlanAccountSchema = z.object({
+  email: z.string(),
+  enabled: z.boolean(),
+  history: z.array(z.lazy(() => PlanReceiptSchema)),
+  pending: z.array(z.number().int()),
+  quote: z.lazy(() => PlanReceiptSchema),
+  removed: z.array(z.number().int()),
+  state: z.lazy(() => PlanStateSchema),
+});
+export type PlanAccount = z.infer<typeof PlanAccountSchema>;
+
+export const PlanCatalogSchema = z.object({
+  inbounds: z.array(z.lazy(() => PlanInboundSchema)),
+  products: z.array(z.lazy(() => PlanProductSchema)),
+  today: z.string(),
+});
+export type PlanCatalog = z.infer<typeof PlanCatalogSchema>;
+
+export const PlanChangeSchema = z.object({
+  action: z.string(),
+  email: z.string(),
+  lines: z.array(z.lazy(() => PlanRuleSchema)).optional(),
+  price: z.number().int().nullable().optional(),
+  productId: z.number().int(),
+  productVersion: z.number().int(),
+  quantity: z.number().int(),
+  remove: z.array(z.number().int()).optional(),
+  replace: z.boolean().optional(),
+  requestId: z.string(),
+  skip: z.array(z.number().int()).optional(),
+  speed: z.number().int().nullable().optional(),
+  start: z.string().optional(),
+  step: z.number().int().optional(),
+  unit: z.string().optional(),
+  version: z.number().int(),
+});
+export type PlanChange = z.infer<typeof PlanChangeSchema>;
+
+export const PlanInboundSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  ratio: z.number().int(),
+  speed: z.number().int(),
+  unavailable: z.string(),
+});
+export type PlanInbound = z.infer<typeof PlanInboundSchema>;
+
+export const PlanItemSchema = z.object({
+  price: z.number().int(),
+  product: z.lazy(() => PlanProductSchema),
+  quantity: z.number().int(),
+});
+export type PlanItem = z.infer<typeof PlanItemSchema>;
+
+export const PlanLineSchema = z.object({
+  blocked: z.string(),
+  charged: z.number().int(),
+  name: z.string(),
+  remainder: z.number().int(),
+  rule: z.lazy(() => PlanRuleSchema),
+  source: z.string(),
+  speedSource: z.string(),
+  used: z.number().int(),
+});
+export type PlanLine = z.infer<typeof PlanLineSchema>;
+
+export const PlanPeriodSchema = z.object({
+  cost: z.number().int(),
+  end: z.number().int(),
+  items: z.array(z.lazy(() => PlanItemSchema)),
+  lines: z.array(z.lazy(() => PlanLineSchema)),
+  start: z.number().int(),
+  total: z.number().int(),
+  used: z.number().int(),
+});
+export type PlanPeriod = z.infer<typeof PlanPeriodSchema>;
+
+export const PlanProductSchema = z.object({
+  bytes: z.number().int(),
+  id: z.number().int(),
+  kind: z.string(),
+  lines: z.array(z.lazy(() => PlanRuleSchema)),
+  name: z.string(),
+  price: z.number().int(),
+  speed: z.number().int(),
+  step: z.number().int(),
+  stopped: z.boolean(),
+  unit: z.string(),
+  version: z.number().int(),
+});
+export type PlanProduct = z.infer<typeof PlanProductSchema>;
+
+export const PlanReceiptSchema = z.object({
+  action: z.string(),
+  actor: z.string(),
+  amount: z.number().int(),
+  created: z.number().int(),
+  end: z.number().int(),
+  items: z.array(z.lazy(() => PlanItemSchema)),
+  requestId: z.string(),
+  start: z.number().int(),
+});
+export type PlanReceipt = z.infer<typeof PlanReceiptSchema>;
+
+export const PlanRuleSchema = z.object({
+  inboundId: z.number().int(),
+  limit: z.number().int(),
+  mode: z.string(),
+  ratio: z.number().int(),
+  speed: z.number().int(),
+});
+export type PlanRule = z.infer<typeof PlanRuleSchema>;
+
+export const PlanStateSchema = z.object({
+  anchor: z.string(),
+  current: z.lazy(() => PlanPeriodSchema),
+  future: z.array(z.lazy(() => PlanPeriodSchema)),
+  paid: z.number().int(),
+  step: z.number().int(),
+  unit: z.string(),
+  until: z.number().int(),
+  version: z.number().int(),
+  zone: z.string(),
+});
+export type PlanState = z.infer<typeof PlanStateSchema>;
 
 export const ProbeResultUISchema = z.object({
   cpuPct: z.number(),

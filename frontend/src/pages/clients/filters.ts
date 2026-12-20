@@ -1,4 +1,6 @@
 export interface ClientFilters {
+  // FORK(traffic-plans): Plan coverage is independent of the online bucket.
+  plan?: string;
   buckets: string[];
   protocols: string[];
   inboundIds: number[];
@@ -30,6 +32,8 @@ export function emptyFilters(): ClientFilters {
 
 export function activeFilterCount(f: ClientFilters): number {
   let n = 0;
+  // FORK(traffic-plans): Include coverage in the active filter count.
+  if (f.plan) n++;
   if (f.buckets.length) n++;
   if (f.protocols.length) n++;
   if (f.inboundIds.length) n++;

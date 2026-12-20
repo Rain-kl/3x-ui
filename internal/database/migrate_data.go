@@ -48,6 +48,12 @@ func migrationModels() []any {
 		&model.InboundClientIps{},
 		&model.ClientRecord{},
 		&model.ClientInbound{},
+		// FORK-BEGIN(traffic-plans): Preserve sold rules and the usage ledger across DB upgrades and transfers.
+		&model.TrafficProduct{},
+		&model.ClientPlan{},
+		&model.PlanOrder{},
+		&model.ClosedPlanPeriod{},
+		// FORK-END(traffic-plans)
 		&model.ClientHwid{},
 		&model.ClientExternalLink{},
 		&model.ClientGroup{},

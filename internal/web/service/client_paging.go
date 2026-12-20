@@ -19,6 +19,10 @@ import (
 // so the list payload stays compact even when the panel manages thousands
 // of clients. Modals that need the full record still call /get/:email.
 type ClientSlim struct {
+	// FORK-BEGIN(traffic-plans): Expose pool status independently of legacy lifetime counters.
+	PlanName   string `json:"planName,omitempty"`
+	PlanStatus string `json:"planStatus,omitempty"`
+	// FORK-END(traffic-plans)
 	Email              string              `json:"email" example:"alice@example.com"`
 	SubID              string              `json:"subId" example:"abcd1234"`
 	Enable             bool                `json:"enable" example:"true"`
@@ -48,6 +52,8 @@ type ClientSlim struct {
 // fields treat 0 as "unset" on the lower bound and 0 (or negative) as
 // "unbounded" on the upper bound.
 type ClientPageParams struct {
+	// FORK(traffic-plans): Filter by paid coverage before pagination.
+	Plan     string `form:"plan"`
 	Page     int    `form:"page"`
 	PageSize int    `form:"pageSize"`
 	Search   string `form:"search"`
@@ -187,12 +193,17 @@ func newClientQuery(db *gorm.DB, nowMs, expireDiffMs, trafficDiffBytes int64) cl
 		joins:            []clientQueryJoin{{sql: "LEFT JOIN client_traffics ct ON ct.email = c.email"}},
 		usedExpr:         "(COALESCE(ct.up, 0) + COALESCE(ct.down, 0))",
 	}
+	// FORK-BEGIN(traffic-plans): Paid rows use period accounting for sorting and usage filters.
+	q.joins = append(q.joins, clientQueryJoin{sql: "LEFT JOIN client_plans cp ON cp.client_id = c.id"})
+	// FORK-END(traffic-plans)
 	freshSince := globalTrafficFreshSince(db.NowFunc())
 	var probe int64
 	err := db.Model(&model.ClientGlobalTraffic{}).
 		Where("updated_at >= ?", freshSince).
 		Limit(1).Count(&probe).Error
 	if err != nil || probe == 0 {
+		// FORK(traffic-plans): Physical traffic is not a subscriber's billable usage.
+		q.usedExpr = "COALESCE(cp.pool_used, " + q.usedExpr + ")"
 		return q
 	}
 	// A master still pushes cross-panel usage here, so the predicates have to
@@ -204,6 +215,8 @@ func newClientQuery(db *gorm.DB, nowMs, expireDiffMs, trafficDiffBytes int64) cl
 	})
 	q.usedExpr = "(CASE WHEN COALESCE(g.up, 0) > COALESCE(ct.up, 0) THEN COALESCE(g.up, 0) ELSE COALESCE(ct.up, 0) END" +
 		" + CASE WHEN COALESCE(g.down, 0) > COALESCE(ct.down, 0) THEN COALESCE(g.down, 0) ELSE COALESCE(ct.down, 0) END)"
+	// FORK(traffic-plans): A master overlay cannot charge independent lines to the pool.
+	q.usedExpr = "COALESCE(cp.pool_used, " + q.usedExpr + ")"
 	return q
 }
 
@@ -216,12 +229,14 @@ func (q clientQuery) from() *gorm.DB {
 }
 
 func (q clientQuery) depletedExpr() string {
-	return "((c.total_gb > 0 AND " + q.usedExpr + " >= c.total_gb)" +
-		" OR (c.expiry_time > 0 AND c.expiry_time <= " + sqlInt(q.nowMs) + "))"
+	// FORK(traffic-plans): A depleted pool can leave independent lines available.
+	return "(COALESCE(cp.status,'') IN ('expired','exhausted') OR (cp.client_id IS NULL AND ((c.total_gb > 0 AND " + q.usedExpr + " >= c.total_gb)" +
+		" OR (c.expiry_time > 0 AND c.expiry_time <= " + sqlInt(q.nowMs) + "))))"
 }
 
 func (q clientQuery) nearDepletionExpr() string {
-	return "((c.expiry_time > 0 AND c.expiry_time - " + sqlInt(q.nowMs) + " < " + sqlInt(q.expireDiffMs) + ")" +
+	// FORK(traffic-plans): Include prepaid expiry in the existing warning category.
+	return "((COALESCE(cp.paid_until,c.expiry_time) > 0 AND COALESCE(cp.paid_until,c.expiry_time) - " + sqlInt(q.nowMs) + " < " + sqlInt(q.expireDiffMs) + ")" +
 		" OR (c.total_gb > 0 AND c.total_gb - " + q.usedExpr + " < " + sqlInt(q.trafficDiffBytes) + "))"
 }
 
@@ -250,6 +265,24 @@ func (q clientQuery) applyParams(tx *gorm.DB, params ClientPageParams, onlines [
 		tx = tx.Where(cond, args...)
 	}
 
+	// FORK-BEGIN(traffic-plans): Keep plan filters consistent across pages.
+	if params.Plan != "" {
+		switch params.Plan {
+		case "none":
+			where("cp.client_id IS NULL")
+		case "all":
+			where("cp.client_id IS NOT NULL")
+		case "pending":
+			where("cp.client_id IS NOT NULL AND EXISTS (SELECT 1 FROM client_inbounds ci JOIN inbounds ib ON ib.id=ci.inbound_id JOIN nodes n ON n.id=ib.node_id WHERE ci.client_id=c.id AND (n.status <> ? OR NOT n.enable))", "online")
+		default:
+			if id, err := strconv.Atoi(params.Plan); err == nil {
+				where("cp.product_id = ?", id)
+			} else {
+				where("cp.status = ?", params.Plan)
+			}
+		}
+	}
+	// FORK-END(traffic-plans)
 	if needle := strings.TrimSpace(params.Search); needle != "" {
 		cond, args := clientSearchCond(caseVariants(needle))
 		where(cond, args...)
@@ -268,13 +301,15 @@ func (q clientQuery) applyParams(tx *gorm.DB, params ClientPageParams, onlines [
 	if params.ExpiryFrom > 0 || params.ExpiryTo > 0 {
 		// 0 means "never expires" and a negative value is the delayed-start
 		// sentinel; both sit outside any bounded range.
-		where("c.expiry_time > 0")
+		// FORK-BEGIN(traffic-plans): Date ranges use the last prepaid boundary.
+		where("COALESCE(cp.paid_until,c.expiry_time) > 0")
 		if params.ExpiryFrom > 0 {
-			where("c.expiry_time >= ?", params.ExpiryFrom)
+			where("COALESCE(cp.paid_until,c.expiry_time) >= ?", params.ExpiryFrom)
 		}
 		if params.ExpiryTo > 0 {
-			where("c.expiry_time <= ?", params.ExpiryTo)
+			where("COALESCE(cp.paid_until,c.expiry_time) <= ?", params.ExpiryTo)
 		}
+		// FORK-END(traffic-plans)
 	}
 	if params.UsageFrom > 0 {
 		where(q.usedExpr+" >= ?", params.UsageFrom)
@@ -354,9 +389,11 @@ func (q clientQuery) applyOrder(tx *gorm.DB, sortKey, order string) *gorm.DB {
 	case "traffic":
 		expr = q.usedExpr
 	case "remaining":
-		expr = "CASE WHEN c.total_gb > 0 THEN c.total_gb - " + q.usedExpr + " ELSE " + sqlNeverSentinel + " END"
+		// FORK(traffic-plans): Remaining pool sorts independently of lifetime usage.
+		expr = "CASE WHEN COALESCE(cp.pool_total,c.total_gb) > 0 THEN COALESCE(cp.pool_total,c.total_gb) - " + q.usedExpr + " ELSE " + sqlNeverSentinel + " END"
 	case "expiryTime":
-		expr = "CASE WHEN c.expiry_time > 0 THEN c.expiry_time ELSE " + sqlNeverSentinel + " END"
+		// FORK(traffic-plans): Include the paid term in expiry sorting.
+		expr = "CASE WHEN COALESCE(cp.paid_until,c.expiry_time) > 0 THEN COALESCE(cp.paid_until,c.expiry_time) ELSE " + sqlNeverSentinel + " END"
 	case "createdAt":
 		expr, tieDir = "c.created_at", dir
 	case "updatedAt":
@@ -512,7 +549,8 @@ func (q clientQuery) pageRows(params ClientPageParams, onlines []string, offset,
 			Traffic:            trafficByEmail[rec.Email],
 		}))
 	}
-	return items, nil
+	// FORK(traffic-plans): Project only this page's entitlements for the clients table.
+	return items, overlayPlanRows(q.db, items)
 }
 
 func (q clientQuery) summary(onlines []string, total int) (ClientsSummary, error) {

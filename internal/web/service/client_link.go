@@ -268,6 +268,11 @@ func (s *ClientService) syncInboundClients(tx *gorm.DB, inboundId int, clients [
 	if err != nil {
 		return err
 	}
+	// FORK-BEGIN(traffic-plans): A child must enforce received speeds and deadlines while offline.
+	if err := syncPlanLinks(tx, inboundId, clients, idByEmail); err != nil {
+		return err
+	}
+	// FORK-END(traffic-plans)
 	if err := settleRecordFlows(tx, relinked); err != nil {
 		return err
 	}

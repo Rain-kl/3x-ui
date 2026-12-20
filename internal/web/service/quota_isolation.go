@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -10,13 +11,14 @@ import (
 )
 
 func blockedMemberships(settings string) (map[string]bool, error) {
-	if !strings.Contains(settings, `"quotaBlocked"`) {
+	if !strings.Contains(settings, `"quotaBlocked"`) && !strings.Contains(settings, `"planUntil"`) {
 		return nil, nil
 	}
 	var data struct {
 		Clients []struct {
 			Email        string
 			QuotaBlocked bool
+			PlanUntil    int64
 		}
 	}
 	if err := json.Unmarshal([]byte(settings), &data); err != nil {
@@ -24,7 +26,7 @@ func blockedMemberships(settings string) (map[string]bool, error) {
 	}
 	blocked := make(map[string]bool)
 	for _, c := range data.Clients {
-		if c.QuotaBlocked {
+		if c.QuotaBlocked || c.PlanUntil > 0 && c.PlanUntil <= time.Now().UnixMilli() {
 			blocked[c.Email] = true
 		}
 	}

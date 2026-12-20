@@ -715,6 +715,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "keepAlive": 0,
     "limitIp": 0,
     "password": "",
+    "planUntil": 0,
     "preSharedKey": "",
     "privateKey": "",
     "publicKey": "",
@@ -742,6 +743,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "downLimit": 50,
     "flowOverride": "",
     "inboundId": 0,
+    "planUntil": 0,
     "totalGB": 53687091200,
     "up": 0
   },
@@ -776,6 +778,8 @@ export const EXAMPLES: Record<string, unknown> = {
         ],
         "limitHwid": 0,
         "limitIp": 0,
+        "planName": "",
+        "planStatus": "",
         "reset": 0,
         "resetDay": 0,
         "resetMax": 0,
@@ -884,6 +888,8 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "limitHwid": 0,
     "limitIp": 0,
+    "planName": "",
+    "planStatus": "",
     "reset": 0,
     "resetDay": 0,
     "resetMax": 0,
@@ -1472,6 +1478,549 @@ export const EXAMPLES: Record<string, unknown> = {
     "online": true,
     "tag": "inbound-51820",
     "up": 1048576
+  },
+  "PlanAccount": {
+    "email": "",
+    "enabled": false,
+    "history": [
+      {
+        "action": "",
+        "actor": "",
+        "amount": 0,
+        "created": 0,
+        "end": 0,
+        "items": [
+          {
+            "price": 0,
+            "product": {
+              "bytes": 214748364800,
+              "id": 1,
+              "kind": "main",
+              "lines": [
+                {
+                  "inboundId": 1,
+                  "limit": 0,
+                  "mode": "pool",
+                  "ratio": 1000,
+                  "speed": 30
+                }
+              ],
+              "name": "Standard",
+              "price": 3000,
+              "speed": 100,
+              "step": 1,
+              "stopped": false,
+              "unit": "month",
+              "version": 1
+            },
+            "quantity": 0
+          }
+        ],
+        "requestId": "",
+        "start": 0
+      }
+    ],
+    "pending": [
+      0
+    ],
+    "quote": {
+      "action": "",
+      "actor": "",
+      "amount": 0,
+      "created": 0,
+      "end": 0,
+      "items": [
+        {
+          "price": 0,
+          "product": {
+            "bytes": 214748364800,
+            "id": 1,
+            "kind": "main",
+            "lines": [
+              {
+                "inboundId": 1,
+                "limit": 0,
+                "mode": "pool",
+                "ratio": 1000,
+                "speed": 30
+              }
+            ],
+            "name": "Standard",
+            "price": 3000,
+            "speed": 100,
+            "step": 1,
+            "stopped": false,
+            "unit": "month",
+            "version": 1
+          },
+          "quantity": 0
+        }
+      ],
+      "requestId": "",
+      "start": 0
+    },
+    "removed": [
+      0
+    ],
+    "state": {
+      "anchor": "",
+      "current": {
+        "cost": 0,
+        "end": 0,
+        "items": [
+          {
+            "price": 0,
+            "product": {
+              "bytes": 214748364800,
+              "id": 1,
+              "kind": "main",
+              "lines": [
+                {
+                  "inboundId": 1,
+                  "limit": 0,
+                  "mode": "pool",
+                  "ratio": 1000,
+                  "speed": 30
+                }
+              ],
+              "name": "Standard",
+              "price": 3000,
+              "speed": 100,
+              "step": 1,
+              "stopped": false,
+              "unit": "month",
+              "version": 1
+            },
+            "quantity": 0
+          }
+        ],
+        "lines": [
+          {
+            "blocked": "",
+            "charged": 0,
+            "name": "",
+            "remainder": 0,
+            "rule": {
+              "inboundId": 1,
+              "limit": 0,
+              "mode": "pool",
+              "ratio": 1000,
+              "speed": 30
+            },
+            "source": "",
+            "speedSource": "",
+            "used": 0
+          }
+        ],
+        "start": 0,
+        "total": 0,
+        "used": 0
+      },
+      "future": [
+        {
+          "cost": 0,
+          "end": 0,
+          "items": [
+            {
+              "price": 0,
+              "product": {
+                "bytes": 214748364800,
+                "id": 1,
+                "kind": "main",
+                "lines": [
+                  {
+                    "inboundId": 1,
+                    "limit": 0,
+                    "mode": "pool",
+                    "ratio": 1000,
+                    "speed": 30
+                  }
+                ],
+                "name": "Standard",
+                "price": 3000,
+                "speed": 100,
+                "step": 1,
+                "stopped": false,
+                "unit": "month",
+                "version": 1
+              },
+              "quantity": 0
+            }
+          ],
+          "lines": [
+            {
+              "blocked": "",
+              "charged": 0,
+              "name": "",
+              "remainder": 0,
+              "rule": {
+                "inboundId": 1,
+                "limit": 0,
+                "mode": "pool",
+                "ratio": 1000,
+                "speed": 30
+              },
+              "source": "",
+              "speedSource": "",
+              "used": 0
+            }
+          ],
+          "start": 0,
+          "total": 0,
+          "used": 0
+        }
+      ],
+      "paid": 0,
+      "step": 0,
+      "unit": "",
+      "until": 0,
+      "version": 0,
+      "zone": ""
+    }
+  },
+  "PlanCatalog": {
+    "inbounds": [
+      {
+        "id": 0,
+        "name": "",
+        "ratio": 0,
+        "speed": 0,
+        "unavailable": ""
+      }
+    ],
+    "products": [
+      {
+        "bytes": 214748364800,
+        "id": 1,
+        "kind": "main",
+        "lines": [
+          {
+            "inboundId": 1,
+            "limit": 0,
+            "mode": "pool",
+            "ratio": 1000,
+            "speed": 30
+          }
+        ],
+        "name": "Standard",
+        "price": 3000,
+        "speed": 100,
+        "step": 1,
+        "stopped": false,
+        "unit": "month",
+        "version": 1
+      }
+    ],
+    "today": ""
+  },
+  "PlanChange": {
+    "action": "open",
+    "email": "alice",
+    "lines": [
+      {
+        "inboundId": 1,
+        "limit": 0,
+        "mode": "pool",
+        "ratio": 1000,
+        "speed": 30
+      }
+    ],
+    "price": null,
+    "productId": 1,
+    "productVersion": 1,
+    "quantity": 1,
+    "remove": [
+      0
+    ],
+    "replace": false,
+    "requestId": "invoice-20270101-01",
+    "skip": [
+      0
+    ],
+    "speed": null,
+    "start": "2027-01-01",
+    "step": 0,
+    "unit": "",
+    "version": 0
+  },
+  "PlanInbound": {
+    "id": 0,
+    "name": "",
+    "ratio": 0,
+    "speed": 0,
+    "unavailable": ""
+  },
+  "PlanItem": {
+    "price": 0,
+    "product": {
+      "bytes": 214748364800,
+      "id": 1,
+      "kind": "main",
+      "lines": [
+        {
+          "inboundId": 1,
+          "limit": 0,
+          "mode": "pool",
+          "ratio": 1000,
+          "speed": 30
+        }
+      ],
+      "name": "Standard",
+      "price": 3000,
+      "speed": 100,
+      "step": 1,
+      "stopped": false,
+      "unit": "month",
+      "version": 1
+    },
+    "quantity": 0
+  },
+  "PlanLine": {
+    "blocked": "",
+    "charged": 0,
+    "name": "",
+    "remainder": 0,
+    "rule": {
+      "inboundId": 1,
+      "limit": 0,
+      "mode": "pool",
+      "ratio": 1000,
+      "speed": 30
+    },
+    "source": "",
+    "speedSource": "",
+    "used": 0
+  },
+  "PlanPeriod": {
+    "cost": 0,
+    "end": 0,
+    "items": [
+      {
+        "price": 0,
+        "product": {
+          "bytes": 214748364800,
+          "id": 1,
+          "kind": "main",
+          "lines": [
+            {
+              "inboundId": 1,
+              "limit": 0,
+              "mode": "pool",
+              "ratio": 1000,
+              "speed": 30
+            }
+          ],
+          "name": "Standard",
+          "price": 3000,
+          "speed": 100,
+          "step": 1,
+          "stopped": false,
+          "unit": "month",
+          "version": 1
+        },
+        "quantity": 0
+      }
+    ],
+    "lines": [
+      {
+        "blocked": "",
+        "charged": 0,
+        "name": "",
+        "remainder": 0,
+        "rule": {
+          "inboundId": 1,
+          "limit": 0,
+          "mode": "pool",
+          "ratio": 1000,
+          "speed": 30
+        },
+        "source": "",
+        "speedSource": "",
+        "used": 0
+      }
+    ],
+    "start": 0,
+    "total": 0,
+    "used": 0
+  },
+  "PlanProduct": {
+    "bytes": 214748364800,
+    "id": 1,
+    "kind": "main",
+    "lines": [
+      {
+        "inboundId": 1,
+        "limit": 0,
+        "mode": "pool",
+        "ratio": 1000,
+        "speed": 30
+      }
+    ],
+    "name": "Standard",
+    "price": 3000,
+    "speed": 100,
+    "step": 1,
+    "stopped": false,
+    "unit": "month",
+    "version": 1
+  },
+  "PlanReceipt": {
+    "action": "",
+    "actor": "",
+    "amount": 0,
+    "created": 0,
+    "end": 0,
+    "items": [
+      {
+        "price": 0,
+        "product": {
+          "bytes": 214748364800,
+          "id": 1,
+          "kind": "main",
+          "lines": [
+            {
+              "inboundId": 1,
+              "limit": 0,
+              "mode": "pool",
+              "ratio": 1000,
+              "speed": 30
+            }
+          ],
+          "name": "Standard",
+          "price": 3000,
+          "speed": 100,
+          "step": 1,
+          "stopped": false,
+          "unit": "month",
+          "version": 1
+        },
+        "quantity": 0
+      }
+    ],
+    "requestId": "",
+    "start": 0
+  },
+  "PlanRule": {
+    "inboundId": 1,
+    "limit": 0,
+    "mode": "pool",
+    "ratio": 1000,
+    "speed": 30
+  },
+  "PlanState": {
+    "anchor": "",
+    "current": {
+      "cost": 0,
+      "end": 0,
+      "items": [
+        {
+          "price": 0,
+          "product": {
+            "bytes": 214748364800,
+            "id": 1,
+            "kind": "main",
+            "lines": [
+              {
+                "inboundId": 1,
+                "limit": 0,
+                "mode": "pool",
+                "ratio": 1000,
+                "speed": 30
+              }
+            ],
+            "name": "Standard",
+            "price": 3000,
+            "speed": 100,
+            "step": 1,
+            "stopped": false,
+            "unit": "month",
+            "version": 1
+          },
+          "quantity": 0
+        }
+      ],
+      "lines": [
+        {
+          "blocked": "",
+          "charged": 0,
+          "name": "",
+          "remainder": 0,
+          "rule": {
+            "inboundId": 1,
+            "limit": 0,
+            "mode": "pool",
+            "ratio": 1000,
+            "speed": 30
+          },
+          "source": "",
+          "speedSource": "",
+          "used": 0
+        }
+      ],
+      "start": 0,
+      "total": 0,
+      "used": 0
+    },
+    "future": [
+      {
+        "cost": 0,
+        "end": 0,
+        "items": [
+          {
+            "price": 0,
+            "product": {
+              "bytes": 214748364800,
+              "id": 1,
+              "kind": "main",
+              "lines": [
+                {
+                  "inboundId": 1,
+                  "limit": 0,
+                  "mode": "pool",
+                  "ratio": 1000,
+                  "speed": 30
+                }
+              ],
+              "name": "Standard",
+              "price": 3000,
+              "speed": 100,
+              "step": 1,
+              "stopped": false,
+              "unit": "month",
+              "version": 1
+            },
+            "quantity": 0
+          }
+        ],
+        "lines": [
+          {
+            "blocked": "",
+            "charged": 0,
+            "name": "",
+            "remainder": 0,
+            "rule": {
+              "inboundId": 1,
+              "limit": 0,
+              "mode": "pool",
+              "ratio": 1000,
+              "speed": 30
+            },
+            "source": "",
+            "speedSource": "",
+            "used": 0
+          }
+        ],
+        "start": 0,
+        "total": 0,
+        "used": 0
+      }
+    ],
+    "paid": 0,
+    "step": 0,
+    "unit": "",
+    "until": 0,
+    "version": 0,
+    "zone": ""
   },
   "ProbeResultUI": {
     "cpuPct": 12.5,

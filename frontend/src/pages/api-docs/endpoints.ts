@@ -2086,6 +2086,50 @@ export const sections: readonly Section[] = [
         body: '{\n  "client": {\n    "email": "alice@example.com",\n    "totalGB": 53687091200,\n    "expiryTime": 1735689600000,\n    "tgId": 0,\n    "limitIp": 0,\n    "limitHwid": 0,\n    "enable": true\n  },\n  "inboundIds": [3, 5]\n}',
         response: '{\n  "success": true,\n  "msg": "Client added"\n}',
       },
+      // FORK-BEGIN(traffic-plans): Document administrator checkout, including replay and removal confirmation.
+      {
+        method: 'GET',
+        path: '/panel/api/clients/plans',
+        summary: 'List versioned products, eligible inbound lines and the panel billing date.',
+        responseSchema: 'PlanCatalog',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/clients/plans/account',
+        summary: 'Read a client plan, current and prepaid periods, and latest order receipts.',
+        params: [{ name: 'email', in: 'query', type: 'string', desc: 'Client email.' }],
+        responseSchema: 'PlanAccount',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/plans/save',
+        summary:
+          'Create or revise a main, data or nodes product. Set stopped to withdraw it from sale.',
+        description:
+          'Price in cents, capacities in bytes, downlink in Mbps, multiplier in thousandths (0 inherits). Line modes are pool, capped and independent. Use id and version zero for creation.',
+        requestSchema: { $ref: '#/components/schemas/PlanProduct' },
+        responseSchema: 'PlanProduct',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/plans/preview',
+        summary: 'Quote an open, add or renew action without changing the client.',
+        description:
+          'Use the current client plan version and product version. Omit price to inherit, set it to zero to gift. Dates use YYYY-MM-DD in the panel timezone. Cycles use step and unit (day, week or month).',
+        requestSchema: { $ref: '#/components/schemas/PlanChange' },
+        responseSchema: 'PlanAccount',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/plans/commit',
+        summary:
+          'Commit a quoted change with a unique requestId. Repeat the identical request to retrieve its receipt.',
+        description:
+          'Copy removed from preview into remove to confirm old memberships. Set replace to explicitly override a duplicate line of the same mode. For renewal, skip lists zero-based node item indices to omit.',
+        requestSchema: { $ref: '#/components/schemas/PlanChange' },
+        responseSchema: 'PlanAccount',
+      },
+      // FORK-END(traffic-plans)
       {
         method: 'POST',
         path: '/panel/api/clients/renewalPreview',

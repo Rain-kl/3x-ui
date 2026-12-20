@@ -125,8 +125,10 @@ func (s *InboundService) disableInvalidClients(tx *gorm.DB, mutationBatch *traff
 		SELECT ci.client_id, ci.inbound_id, c.email
 		FROM client_inbounds ci
 		JOIN clients c ON c.id = ci.client_id
-		WHERE c.enable = ? AND ci.total_gb > 0 AND (ci.up + ci.down) >= ci.total_gb
-	`, true).Scan(&depletedInbounds).Error; err != nil {
+		-- FORK(traffic-plans): Child nodes expire only the paid membership, never the account.
+		WHERE c.enable = ? AND ((ci.total_gb > 0 AND (ci.up + ci.down) >= ci.total_gb)
+			OR (ci.plan_until > 0 AND ci.plan_until <= ?))
+	`, true, now).Scan(&depletedInbounds).Error; err != nil {
 		return false, 0, nil, err
 	}
 

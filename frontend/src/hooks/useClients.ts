@@ -77,6 +77,8 @@ export interface ClientQueryParams {
   autoRenew?: 'on' | 'off' | '';
   hasTgId?: 'yes' | 'no' | '';
   hasComment?: 'yes' | 'no' | '';
+  // FORK(traffic-plans): Ask for filtered results before pagination.
+  plan?: string;
   group?: string;
 }
 
@@ -134,6 +136,8 @@ function buildQS(p: ClientQueryParams): string {
   if (p.autoRenew) sp.set('autoRenew', p.autoRenew);
   if (p.hasTgId) sp.set('hasTgId', p.hasTgId);
   if (p.hasComment) sp.set('hasComment', p.hasComment);
+  // FORK(traffic-plans): Carry the plan selection through the existing request.
+  if (p.plan) sp.set('plan', p.plan);
   if (p.group) sp.set('group', p.group);
   return sp.toString();
 }
@@ -204,6 +208,8 @@ export function useClients(options: UseClientsOptions = {}) {
         (prev.autoRenew ?? '') === (next.autoRenew ?? '') &&
         (prev.hasTgId ?? '') === (next.hasTgId ?? '') &&
         (prev.hasComment ?? '') === (next.hasComment ?? '') &&
+        // FORK(traffic-plans): Selection changes must trigger a new page query.
+        prev.plan === next.plan &&
         (prev.group ?? '') === (next.group ?? '')
       )
         return prev;
@@ -845,6 +851,8 @@ export function useClients(options: UseClientsOptions = {}) {
         const next = prev.items.slice();
         for (let i = 0; i < next.length; i++) {
           const row = next[i];
+          // FORK(traffic-plans): Lifetime WebSocket counters cannot replace billed period usage.
+          if (row.planName) continue;
           const upd = byEmail.get(row?.email);
           if (!upd) continue;
           const merged: ClientTraffic = { ...(row.traffic || {}) };

@@ -1018,6 +1018,13 @@ export default function ClientFormModal({
       >
         <FormProvider {...methods}>
           <Form layout="vertical">
+            {/* FORK-BEGIN(traffic-plans): Explain why regular edits cannot alter paid coverage. */}
+            {client?.planName && (
+              <div role="note">
+                {client.planName} · {t('plans.managed')}
+              </div>
+            )}
+            {/* FORK-END(traffic-plans) */}
             <Tabs
               defaultActiveKey="basic"
               items={[

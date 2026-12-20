@@ -72,6 +72,11 @@ func (s *ClientService) ResetTrafficByEmail(inboundSvc *InboundService, email st
 }
 
 func (s *ClientService) BulkResetTraffic(inboundSvc *InboundService, emails []string) (int, error) {
+	// FORK-BEGIN(traffic-plans): Legacy resets cannot re-enable a spent line.
+	if err := rejectPlanMutation(emails...); err != nil {
+		return 0, err
+	}
+	// FORK-END(traffic-plans)
 	if len(emails) == 0 {
 		return 0, nil
 	}

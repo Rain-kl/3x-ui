@@ -33,11 +33,27 @@ export default function SubLimitedNodes({ limitedNodes }: SubLimitedNodesProps) 
                   </span>
                   {node.depleted && (
                     <Tag color="error" className="sub-node-depleted-tag">
-                      {t('subscription.depleted')}
+                      {/* FORK(traffic-plans): Scheduled and expired memberships have different remedies. */}
+                      {node.blocked ? t(`plans.${node.blocked}`) : t('subscription.depleted')}
                     </Tag>
                   )}
                 </span>
               </div>
+              {/* FORK-BEGIN(traffic-plans): Show which balance limits the line. */}
+              {node.mode && (
+                <div>
+                  {[
+                    t(`plans.${node.mode}`),
+                    node.ratio ? node.ratio + '×' : '',
+                    node.speed ? node.speed + ' Mbps' : '',
+                    t('plans.left') + ' ' + node.remained,
+                    node.blocked ? t(`plans.${node.blocked}`) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
+              {/* FORK-END(traffic-plans) */}
               <Progress
                 percent={pct}
                 status={node.depleted ? 'exception' : 'normal'}

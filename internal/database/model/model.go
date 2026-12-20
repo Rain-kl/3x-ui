@@ -962,6 +962,8 @@ type ClientReverse struct {
 type Client struct {
 	// FORK(per-node-client-quota): A denied membership must not disable the shared account.
 	QuotaBlocked bool `json:"quotaBlocked,omitempty"`
+	// FORK(traffic-plans): Disconnected child nodes must still expire a paid membership.
+	PlanUntil int64 `json:"planUntil,omitempty"`
 	// FORK(mixed-clients): External proxy usernames must not double as scoped billing identities.
 	Username   string         `json:"username,omitempty"`
 	ID         string         `json:"id,omitempty"`       // Unique client identifier
@@ -1147,6 +1149,8 @@ func (r *ClientRecord) UnmarshalJSON(data []byte) error {
 }
 
 type ClientInbound struct {
+	// FORK(traffic-plans): Keep remote expiry separate from global client lifecycle.
+	PlanUntil    int64  `json:"planUntil,omitempty" gorm:"default:0;index"`
 	ClientId     int    `json:"clientId" gorm:"primaryKey;column:client_id;index"`
 	InboundId    int    `json:"inboundId" gorm:"primaryKey;column:inbound_id;index"`
 	FlowOverride string `json:"flowOverride" gorm:"column:flow_override"`

@@ -1023,7 +1023,8 @@ func (s *ClientService) UpdateInboundClient(inboundSvc *InboundService, data *mo
 	}
 
 	// FORK(native-rate-limits): Deliver authenticated core limits instead of IP-based shaping; see FEATURES.md.
-	needRestart := oldInbound.NodeID == nil && clientIndex >= 0 && oldClients[clientIndex].DownLimit != clients[0].DownLimit
+	// FORK(traffic-plans): The new core can replace one user's live rate without a listener restart.
+	needRestart := oldInbound.NodeID == nil && clientIndex >= 0 && oldClients[clientIndex].DownLimit != clients[0].DownLimit && !xray.SupportsScopedRevocation((&XrayService{}).GetXrayVersion())
 
 	// Resolve the push plan before the DB write so a node-state lookup failure
 	// still aborts the whole update without committing anything (it used to roll

@@ -3,6 +3,12 @@ const DAY_MS = 86_400_000;
 export type SubStatus = 'active' | 'unlimited' | 'expired' | 'depleted' | 'disabled';
 
 export interface SubNodeLimit {
+  // FORK-BEGIN(traffic-plans): Show line policy without exposing administrator order details.
+  mode?: string;
+  ratio?: number;
+  speed?: number;
+  blocked?: string;
+  // FORK-END(traffic-plans)
   name: string;
   used: string;
   total: string;

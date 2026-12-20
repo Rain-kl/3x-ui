@@ -5,6 +5,7 @@ export type OnlineAPISupport = number;
 export type ProcessState = string;
 export type Protocol = string;
 export type addrFamily = number;
+export type planSamples = Record<string, Record<number, number>>;
 export type staticEgressResolver = string;
 export type trafficLocalApplyAction = number;
 export type transportBits = number;
@@ -638,6 +639,7 @@ export interface Client {
   keepAlive?: number | string;
   limitIp: number;
   password?: string;
+  planUntil?: number;
   preSharedKey?: string;
   privateKey?: string;
   publicKey?: string;
@@ -666,6 +668,7 @@ export interface ClientInbound {
   downLimit: number;
   flowOverride: string;
   inboundId: number;
+  planUntil?: number;
   totalGB: number;
   up: number;
 }
@@ -766,6 +769,8 @@ export interface ClientSlim {
   inboundIds: number[];
   limitHwid: number;
   limitIp: number;
+  planName?: string;
+  planStatus?: string;
   reset: number;
   resetDay: number;
   resetMax: number;
@@ -1261,6 +1266,121 @@ export interface PeerActivity {
   online: boolean;
   tag: string;
   up: number;
+}
+
+export interface PlanAccount {
+  email: string;
+  enabled: boolean;
+  history: PlanReceipt[];
+  pending: number[];
+  quote: PlanReceipt;
+  removed: number[];
+  state: PlanState;
+}
+
+export interface PlanCatalog {
+  inbounds: PlanInbound[];
+  products: PlanProduct[];
+  today: string;
+}
+
+export interface PlanChange {
+  action: string;
+  email: string;
+  lines?: PlanRule[];
+  price?: number | null;
+  productId: number;
+  productVersion: number;
+  quantity: number;
+  remove?: number[];
+  replace?: boolean;
+  requestId: string;
+  skip?: number[];
+  speed?: number | null;
+  start?: string;
+  step?: number;
+  unit?: string;
+  version: number;
+}
+
+export interface PlanInbound {
+  id: number;
+  name: string;
+  ratio: number;
+  speed: number;
+  unavailable: string;
+}
+
+export interface PlanItem {
+  price: number;
+  product: PlanProduct;
+  quantity: number;
+}
+
+export interface PlanLine {
+  blocked: string;
+  charged: number;
+  name: string;
+  remainder: number;
+  rule: PlanRule;
+  source: string;
+  speedSource: string;
+  used: number;
+}
+
+export interface PlanPeriod {
+  cost: number;
+  end: number;
+  items: PlanItem[];
+  lines: PlanLine[];
+  start: number;
+  total: number;
+  used: number;
+}
+
+export interface PlanProduct {
+  bytes: number;
+  id: number;
+  kind: string;
+  lines: PlanRule[];
+  name: string;
+  price: number;
+  speed: number;
+  step: number;
+  stopped: boolean;
+  unit: string;
+  version: number;
+}
+
+export interface PlanReceipt {
+  action: string;
+  actor: string;
+  amount: number;
+  created: number;
+  end: number;
+  items: PlanItem[];
+  requestId: string;
+  start: number;
+}
+
+export interface PlanRule {
+  inboundId: number;
+  limit: number;
+  mode: string;
+  ratio: number;
+  speed: number;
+}
+
+export interface PlanState {
+  anchor: string;
+  current: PlanPeriod;
+  future: PlanPeriod[];
+  paid: number;
+  step: number;
+  unit: string;
+  until: number;
+  version: number;
+  zone: string;
 }
 
 export interface ProbeResultUI {

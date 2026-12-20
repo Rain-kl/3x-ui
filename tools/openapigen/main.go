@@ -21,6 +21,8 @@ func main() {
 
 func run(root, outDir string) error {
 	requests := []packageRequest{
+		// FORK(traffic-plans): Keep checkout and public catalog schemas tied to their Go DTOs.
+		{Path: resolveRel(root, "internal/trafficplan"), StructAllow: setOf("PlanRule", "PlanProduct", "PlanLine", "PlanItem", "PlanPeriod", "PlanState", "PlanChange", "PlanInbound", "PlanCatalog", "PlanReceipt", "PlanAccount")},
 		{Path: resolveRel(root, "internal/panelai"), StructAllow: setOf("AISettings", "AIStatus", "AIDeployment", "AIProviderConfig", "AIStream", "AIModelOption", "AITaskInput", "AIConversationPage", "AITaskPage", "AIRunPage", "AIConversationView")},
 		{
 			Path: resolveRel(root, "internal/database/model"),

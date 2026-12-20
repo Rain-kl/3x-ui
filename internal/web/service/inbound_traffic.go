@@ -74,6 +74,11 @@ func (s *InboundService) addTrafficLocked(inboundTraffics []*xray.Traffic, clien
 	)
 	batch := newTrafficMutationBatch()
 	err := db.Transaction(func(tx *gorm.DB) error {
+		// FORK-BEGIN(traffic-plans): Paid periods must also advance on idle polls.
+		if err := syncDuePlans(tx, batch, time.Now().UnixMilli()); err != nil {
+			return fmt.Errorf("apply traffic plans: %w", err)
+		}
+		// FORK-END(traffic-plans)
 		needRestart0, count, err := s.autoRenewClients(tx, batch)
 		if err != nil {
 			return fmt.Errorf("renew clients: %w", err)
@@ -223,6 +228,8 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 	}
 
 	now := time.Now().UnixMilli()
+	// FORK(traffic-plans): Bill authenticated samples before physical inbound weighting.
+	samples := planSamples{}
 	// Atomic per-row UPDATE avoids lock inversion deadlocks on Postgres.
 	for _, ct := range dbClientTraffics {
 		for _, sample := range trafficByEmail[ct.Email] {
@@ -246,6 +253,10 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 				}
 			}
 			rawUp, rawDown := t.Up, t.Down
+			// FORK(traffic-plans): Never attribute a shared aggregate to an arbitrary line.
+			if sample.InboundTag != "" || sample.InboundId > 0 || len(linksByEmail[ct.Email]) == 1 {
+				samples.add(ct.Email, ibId, rawUp, rawDown)
+			}
 			ratio, okRatio := inboundRatios[ibId]
 			if okRatio && ratio >= 0 && ratio != 1.0 {
 				t.Up = int64(float64(t.Up) * ratio)
@@ -307,7 +318,8 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 		}
 	}
 
-	return nil
+	// FORK(traffic-plans): Usage and debits must commit together.
+	return samples.settle(tx)
 }
 
 func canonicalizeClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) ([]*xray.ClientTraffic, error) {
@@ -808,6 +820,11 @@ func (s *InboundService) delClientStatsByEmails(tx *gorm.DB, emails []string) er
 }
 
 func (s *InboundService) ResetClientTrafficByEmail(clientEmail string) error {
+	// FORK-BEGIN(traffic-plans): Legacy resets cannot re-enable a spent line.
+	if err := rejectPlanMutation(clientEmail); err != nil {
+		return err
+	}
+	// FORK-END(traffic-plans)
 	var reenablePlans []trafficLocalApplyPlan
 	var remoteResets []*model.Inbound
 
@@ -951,6 +968,11 @@ func (s *InboundService) ResetClientTrafficByEmail(clientEmail string) error {
 }
 
 func (s *InboundService) ResetClientTraffic(id int, clientEmail string) (needRestart bool, err error) {
+	// FORK-BEGIN(traffic-plans): Legacy resets cannot re-enable a spent line.
+	if err := rejectPlanMutation(clientEmail); err != nil {
+		return false, err
+	}
+	// FORK-END(traffic-plans)
 	var ownNode *int
 	err = submitTrafficWrite(func() error {
 		var inner error

@@ -17,6 +17,8 @@ import {
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 
+// FORK(traffic-plans): Product filters use the authoritative catalog.
+import { useCatalog } from './plans/api';
 import { selectTagRender } from '@/components/form';
 import type { InboundOption } from '@/hooks/useClients';
 import type { NodeRecord } from '@/schemas/node';
@@ -48,6 +50,8 @@ export default function FilterDrawer({
 }: FilterDrawerProps) {
   const { t } = useTranslation();
   const uid = useId();
+  // FORK(traffic-plans): Resolve product ids for this filter drawer.
+  const catalog = useCatalog();
 
   function patch<K extends keyof ClientFilters>(key: K, value: ClientFilters[K]) {
     onChange({ ...filters, [key]: value });
@@ -103,6 +107,24 @@ export default function FilterDrawer({
       }
     >
       <Form layout="vertical">
+        {/* FORK-BEGIN(traffic-plans): Filter assigned users and restricted lines before pagination. */}
+        <Form.Item label={t('plans.manage')} htmlFor={uid + '-plan'}>
+          <Select
+            id={uid + '-plan'}
+            allowClear
+            value={filters.plan}
+            onChange={(v) => patch('plan', v)}
+            options={[
+              ...['all', 'none', 'scheduled', 'partial', 'exhausted', 'expired', 'pending'].map(
+                (value) => ({ value, label: t(`plans.${value}`) }),
+              ),
+              ...(catalog.data?.products ?? [])
+                .filter((p) => p.kind === 'main')
+                .map((p) => ({ value: String(p.id), label: p.name })),
+            ]}
+          />
+        </Form.Item>
+        {/* FORK-END(traffic-plans) */}
         <Form.Item label={<Typography.Text strong>{t('status')}</Typography.Text>}>
           <Checkbox.Group value={filters.buckets} onChange={(v) => patch('buckets', v as string[])}>
             <Space orientation="vertical">

@@ -1650,7 +1650,8 @@ func (s *XrayService) tryHotApply(process *xray.Process, newCfg *xray.Config) (a
 	}()
 	oldCfg := process.GetConfig()
 	// FORK(native-rate-limits): Deliver authenticated core limits instead of IP-based shaping; see FEATURES.md.
-	if xray.NativeRateLimitsChanged(oldCfg, newCfg) {
+	// FORK(traffic-plans): A scoped remove/add enforces the new speed without disconnecting peers.
+	if xray.NativeRateLimitsChanged(oldCfg, newCfg) && !xray.SupportsScopedRevocation(process.GetXrayVersion()) {
 		logger.Info("native bandwidth limits changed; restarting Xray to enforce them on existing sessions")
 		return false, nil
 	}

@@ -2380,7 +2380,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 						return
 					}
 					// FORK-BEGIN(per-node-client-quota): A failed membership RPC must not remove the shared listener.
-					if s.FromNodeSync && runningInbound != nil && runtimeInbound != nil && strings.Contains(oldInbound.Settings, `"quotaBlocked":`) {
+					if s.FromNodeSync && runningInbound != nil && runtimeInbound != nil &&
+						// FORK(traffic-plans): Paid membership updates must also avoid replacing the listener.
+						(strings.Contains(oldInbound.Settings, `"quotaBlocked":`) || strings.Contains(oldInbound.Settings, `"planUntil":`)) {
 						if _, ok := xray.InboundUserOps(runningInbound.GenXrayInboundConfig(), runtimeInbound.GenXrayInboundConfig()); ok {
 							logger.Warningf("inbound %d scoped update deferred to reconciliation", oldInbound.Id)
 							(&XrayService{}).SetToNeedReconcile()
