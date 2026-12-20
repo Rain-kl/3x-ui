@@ -2085,6 +2085,7 @@ export default function ClientsPage() {
         <LazyMount when={planEmail !== null}>
           <TrafficPlans
             email={planEmail ?? ''}
+            open={planEmail !== null}
             close={() => setPlanEmail(null)}
             refresh={refresh}
           />

@@ -8,10 +8,12 @@ import './plans.css';
 
 export default function TrafficPlans({
   email,
+  open,
   close,
   refresh,
 }: {
   email: string;
+  open: boolean;
   close: () => void;
   refresh: () => unknown;
 }) {
@@ -22,7 +24,7 @@ export default function TrafficPlans({
   const error = catalog.error || (!browse && account.error);
   return (
     <Drawer
-      open
+      open={open}
       onClose={close}
       size="min(680px,100vw)"
       title={browse ? t('plans.catalog') : t('plans.manage') + ' · ' + email}
