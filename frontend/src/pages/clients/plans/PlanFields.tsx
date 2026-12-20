@@ -169,3 +169,12 @@ export function RuleFields({
     </Flex>
   );
 }
+
+// Keep dynamically selected plan labels visible to the static i18n key check.
+const planLabelKeys = [
+  'plans.main', 'plans.data', 'plans.nodes', 'plans.capped', 'plans.independent',
+  'plans.cap', 'plans.month', 'plans.week', 'plans.day', 'plans.active',
+  'plans.scheduled', 'plans.expired', 'plans.partial', 'plans.exhausted',
+  'plans.inbound', 'plans.line', 'plans.all', 'plans.none',
+] as const;
+void planLabelKeys;
