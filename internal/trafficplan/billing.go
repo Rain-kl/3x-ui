@@ -172,7 +172,7 @@ func (p *PlanPeriod) add(item PlanItem, inbounds map[int]PlanInbound, replace bo
 		if rule.Speed == 0 {
 			rule.Speed, source = product.Speed, product.Kind
 		}
-		if rule.Speed == 0 {
+		if rule.Speed == 0 && len(p.Items) > 0 {
 			rule.Speed, source = p.Items[0].Product.Speed, "main"
 		}
 		if rule.Speed == 0 {

@@ -57,6 +57,10 @@ func overlayPlanRows(db *gorm.DB, items []ClientSlim) error {
 		s.Advance(now)
 		s.Refresh(now)
 		p := s.Current
+		if len(p.Items) == 0 {
+			c.PlanStatus = "invalid"
+			continue
+		}
 		c.PlanName = p.Items[0].Product.Name
 		c.TotalGB, c.ExpiryTime = p.Total, s.Until
 		if c.Traffic == nil {
@@ -191,6 +195,9 @@ func managedDenials(id int) (map[int]bool, error) {
 
 func planStatus(s plan.PlanState, now int64) string {
 	p := s.Current
+	if len(p.Items) == 0 {
+		return "invalid"
+	}
 	n := 0
 	for _, l := range p.Lines {
 		if l.Blocked != "" {
